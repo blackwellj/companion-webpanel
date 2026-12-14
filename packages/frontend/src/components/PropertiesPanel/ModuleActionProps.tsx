@@ -1,8 +1,11 @@
+import { useState } from 'react'
+import { ModuleItemPicker } from '../AddElement/ModuleItemPicker'
 import type { ModuleActionElement } from '@cwp/shared'
 import { useAppStore } from '../../store/useAppStore'
 import { ColorPicker } from './ColorPicker'
 
 export function ModuleActionProps({ element, panelId }: { element: ModuleActionElement; panelId: string }) {
+  const [editing, setEditing] = useState(false)
   const settings = useAppStore(s => s.settings)
   const setSettings = useAppStore(s => s.setSettings)
   const update = (patch: Partial<ModuleActionElement>) => {
@@ -17,6 +20,8 @@ export function ModuleActionProps({ element, panelId }: { element: ModuleActionE
     <small>Connection: {element.action.connectionId}</small>
     <small>Action: {element.action.definitionId}</small>
     <pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(element.action.options, null, 2)}</pre>
+    <button onClick={() => setEditing(true)}>Change action or parameters</button>
+    {editing && <ModuleItemPicker actionOnly onClose={() => setEditing(false)} onConfirm={() => {}} onAction={(action) => { update({ action }); setEditing(false) }} />}
     <small>Save the panel to enable the action. A disabled, event-free trigger is created on the first press.</small>
   </div>
 }

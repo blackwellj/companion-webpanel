@@ -15,6 +15,8 @@ describe('managed Companion actions', () => {
     expect(matchesTrigger({ ...config, options: { ...config.options, enabled: true } }, binding)).toBe(false)
     expect(matchesTrigger({ ...config, events: [{}] }, binding)).toBe(false)
     expect(matchesTrigger(config, { ...binding, options: { input: 4 } })).toBe(false)
+    expect(matchesTrigger({ ...config, actions: [{ ...config.actions[0], options: { ...config.actions[0].options, extra: { isExpression: false, value: true } } }] }, binding)).toBe(false)
+    expect(matchesTrigger({ ...config, actions: [{ ...config.actions[0], storeResult: { type: 'custom-variable' } }] }, binding)).toBe(false)
   })
   it('creates, configures, verifies and dispatches a new native trigger', async () => {
     const rpc = vi.fn<CompanionRpc>().mockResolvedValueOnce({ type: 'init', triggers: {} })

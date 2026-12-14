@@ -21,7 +21,7 @@ export interface ModuleOption {
 const field = { background: '#121821', color: '#e9edf2', border: '1px solid #39465a', borderRadius: 5, padding: 8, width: '100%', boxSizing: 'border-box' as const }
 
 export function defaultOptions(options: ModuleOption[]): Record<string, Value> {
-  return Object.fromEntries(options.filter(o => o.type !== 'static-text').map(o => [o.id, o.default ?? (o.type === 'checkbox' ? false : o.type === 'multidropdown' ? [] : o.type === 'number' ? o.min ?? 0 : '')]))
+  return Object.fromEntries(options.filter(o => o.type !== 'static-text').map(o => [o.id, o.default !== undefined ? o.default : (o.type === 'checkbox' ? false : o.type === 'multidropdown' ? [] : o.type === 'number' ? o.min ?? 0 : '')]))
 }
 
 export function ModuleOptions({ title, options, onConfirm }: { title: string; options: ModuleOption[]; onConfirm?: (values: Record<string, Value>) => void }) {

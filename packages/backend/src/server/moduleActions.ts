@@ -62,7 +62,7 @@ interface TriggerConfig {
   events?: unknown[]
   condition?: unknown[]
   localVariables?: unknown[]
-  actions?: { type?: string; connectionId?: string; definitionId?: string; enabled?: boolean; options?: Record<string, { isExpression: boolean; value: unknown }> }[]
+  actions?: { type?: string; connectionId?: string; definitionId?: string; enabled?: boolean; storeResult?: unknown; options?: Record<string, { isExpression: boolean; value: unknown }> }[]
 }
 
 /** Do not execute a trigger that a user has repurposed or enabled. */
@@ -72,7 +72,8 @@ export function matchesTrigger(config: TriggerConfig | undefined, binding: Modul
       config.localVariables?.length !== 0 || config.actions?.length !== 1) return false
   const action = config.actions[0]
   return action.type === 'action' && action.connectionId === binding.connectionId &&
-    action.definitionId === binding.definitionId && action.enabled !== false &&
+    action.definitionId === binding.definitionId && action.enabled !== false && action.storeResult == null &&
+    Object.keys(action.options ?? {}).length === Object.keys(binding.options).length &&
     Object.entries(binding.options).every(([key, value]) =>
       action.options?.[key]?.isExpression === false && JSON.stringify(action.options[key].value) === JSON.stringify(value))
 }

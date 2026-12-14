@@ -28,6 +28,7 @@ import {
   VSnapshotMessage,
 } from '@cwp/shared'
 import { PageNameResolver } from './pageNames'
+import { readVariable } from './variables'
 import { getLanAddresses } from './netInfo'
 
 export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
@@ -214,6 +215,21 @@ export class ClientServer {
             res.writeHead(400, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ error: 'Ungültiger Request-Body' }))
           }
+        })
+
+      } else if (req.method === 'GET' && req.url?.split('?')[0] === '/api/variable') {
+        const url = new URL(req.url, 'http://localhost')
+        const host = this.settings.hosts.find(h => h.id === url.searchParams.get('hostId'))
+        const label = url.searchParams.get('label')
+        const name = url.searchParams.get('name')
+        if (!host || !label || !name || label.length > 256 || name.length > 512) {
+          res.writeHead(400, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({ error: 'Valid hostId, label and name required' }))
+          return
+        }
+        void readVariable(host.host, host.httpPort ?? 8000, label, name).then(result => {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          res.end(JSON.stringify(result))
         })
 
       } else if (req.method === 'GET' && req.url?.startsWith('/api/page-names')) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { companionRpc, runModuleAction, triggerName } from './moduleActions'
 import { readModuleCatalog, readModuleValue } from './moduleCatalog'
+import { ensureFeedback, feedbackName, parseBooleanFeedback } from './moduleFeedback'
 
 const port = Number(process.env.COMPANION_INTEGRATION_PORT || 0)
 
@@ -33,4 +34,25 @@ describe.skipIf(!port)('Companion 5.1.4 real integration', () => {
       await rpc('mutation', 'customVariables.delete', { name: variable })
     }
   }, 90000)
+  it('tracks boolean feedback changes without grid buttons', async () => {
+    const rpc = companionRpc('127.0.0.1', port)
+    const variable = 'webpanel_feedback_ci_' + Date.now()
+    const binding = {hostId:'test',connectionId:'internal',definitionId:'variable_value',options:{variable:'custom:' + variable,op:'eq',value:'on'}}
+    try {
+      await rpc('mutation','customVariables.create',{name:variable,defaultVal:'off'})
+      const name = await ensureFeedback(rpc,binding)
+      expect(name).toBe(feedbackName(binding))
+      const read = async () => parseBooleanFeedback(await readModuleValue('127.0.0.1',port,'expression',name).catch(()=>''))
+      await expect.poll(read,{timeout:5000}).toBe(false)
+      await rpc('mutation','customVariables.setCurrent',{name:variable,value:'on'})
+      await expect.poll(read,{timeout:5000}).toBe(true)
+      await rpc('mutation','customVariables.setCurrent',{name:variable,value:'off'})
+      await expect.poll(read,{timeout:5000}).toBe(false)
+      expect(await ensureFeedback(rpc,binding)).toBe(name)
+    } finally {
+      const snapshot = await rpc('subscription','controls.expressionVariables.watch') as {variables:Record<string,{variableName:string}>}
+      for (const [controlId, info] of Object.entries(snapshot.variables)) if (info.variableName === feedbackName(binding)) await rpc('mutation','controls.expressionVariables.delete',{controlId})
+      await rpc('mutation','customVariables.delete',{name:variable})
+    }
+  },90000)
 })

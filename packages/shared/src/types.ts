@@ -138,6 +138,8 @@ export interface ModuleActionElement extends BaseElement {
   text: string
   action: ModuleActionBinding
   color?: string
+  feedback?: ModuleActionBinding
+  activeColor?: string
 }
 
 export interface ModuleVariableBinding {

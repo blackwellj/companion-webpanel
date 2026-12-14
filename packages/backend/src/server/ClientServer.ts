@@ -30,6 +30,7 @@ import {
 import { PageNameResolver } from './pageNames'
 import { readModuleCatalog, readModuleValue } from './moduleCatalog'
 import { companionRpc, runModuleAction } from './moduleActions'
+import { FeedbackReader } from './moduleFeedback'
 import { getLanAddresses } from './netInfo'
 
 export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
@@ -85,6 +86,7 @@ export class ClientServer {
   // Seitennamen aus der Companion-HTTP-API (TTL-Cache, graceful bei Fehlern)
   private pageNames = new PageNameResolver()
   private actionHosts = new Set<string>()
+  private feedbackReader = new FeedbackReader()
 
   constructor(
     port: number,
@@ -219,6 +221,23 @@ export class ClientServer {
             res.end(JSON.stringify({ error: 'Ungültiger Request-Body' }))
           }
         })
+
+      } else if (req.method === 'GET' && req.url?.split('?')[0] === '/api/module-feedback') {
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        const origin = req.headers.origin
+        if (origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {
+          res.writeHead(403); res.end(JSON.stringify({ error: 'Cross-origin feedback rejected' })); return
+        }
+        if (req.headers['sec-fetch-site'] === 'cross-site') { res.writeHead(403); res.end(); return }
+        const url = new URL(req.url!, 'http://localhost')
+        const element = this.settings.panels.find(p => p.id === url.searchParams.get('panelId'))?.elements.find(e => e.id === url.searchParams.get('elementId'))
+        if (element?.type !== 'moduleAction' || !element.feedback) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the feedback binding first' })); return }
+        const host = this.settings.hosts.find(h => h.id === element.feedback!.hostId)
+        if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Feedback host missing' })); return }
+        void this.feedbackReader.read(host.host, host.httpPort ?? 8000, companionRpc(host.host, host.httpPort ?? 8000), element.feedback)
+          .then(value => { res.writeHead(200); res.end(JSON.stringify({ value })) })
+          .catch(error => { res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Feedback unavailable' })) })
 
       } else if (req.method === 'POST' && req.url === '/api/module-action') {
         res.setHeader('Content-Type', 'application/json')

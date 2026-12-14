@@ -912,6 +912,55 @@
                   }
                 }
               }
+            },
+            "feedback": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "connectionId",
+                "definitionId",
+                "options"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "activeColor": {
+              "type": "string"
             }
           }
         }

@@ -7,3 +7,7 @@ The backend uses Companion's internal admin tRPC protocol to create a disabled, 
 The action button works only from a saved panel. Existing button-based widgets continue to work unchanged. Companion triggers are shared by equivalent bindings; duplicated widgets therefore reuse the same native trigger.
 
 To change a binding, select the widget in edit mode and choose **Change action or parameters**. The existing widget label and appearance are preserved. After deleting or changing bindings, unused WebPanel-managed triggers can be removed manually in Companion's Triggers tab; removing a still-used trigger is safe because it will be recreated on the next press. Do not edit managed triggers. The button's accepted state is not feedback.
+
+## Boolean feedback
+
+Select an action button in edit mode, add feedback, choose a boolean module feedback and configure its parameters and active colour. Save and enter view mode. WebPanel provisions a managed expression variable in Companion and reads it every 500 ms; equivalent bindings reuse the same variable. Unavailable feedback is explicitly indicated and never treated as active. Advanced style/value feedback is not yet supported. Managed expression variables are visible in Companion and unused ones may be deleted manually. Do not edit them.

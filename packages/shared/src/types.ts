@@ -126,6 +126,20 @@ export interface ShapeElement extends BaseElement {
   }
 }
 
+export type ModuleActionValue = string | number | boolean | null | (string | number | boolean)[]
+export interface ModuleActionBinding {
+  hostId: string
+  connectionId: string
+  definitionId: string
+  options: Record<string, ModuleActionValue>
+}
+export interface ModuleActionElement extends BaseElement {
+  type: 'moduleAction'
+  text: string
+  action: ModuleActionBinding
+  color?: string
+}
+
 export interface ModuleVariableBinding {
   hostId: string
   label: string
@@ -239,6 +253,7 @@ export type AnyElement =
   | CompanionButtonElement
   | ShapeElement
   | LabelElement
+  | ModuleActionElement
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

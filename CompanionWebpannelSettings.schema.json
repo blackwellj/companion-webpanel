@@ -307,6 +307,9 @@
         },
         {
           "$ref": "#/$defs/VirtualCompanionDeckElement"
+        },
+        {
+          "$ref": "#/$defs/ModuleActionElement"
         }
       ]
     },
@@ -835,6 +838,78 @@
                 },
                 "emptyButtonColor": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ModuleActionElement": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text",
+            "action"
+          ],
+          "properties": {
+            "type": {
+              "const": "moduleAction"
+            },
+            "text": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string"
+            },
+            "action": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "connectionId",
+                "definitionId",
+                "options"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
                 }
               }
             }

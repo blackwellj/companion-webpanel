@@ -160,6 +160,10 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
         const id = globalThis.crypto?.randomUUID?.() ?? 'module-' + Date.now() + '-' + Math.random().toString(36).slice(2)
         addElement(panelId, { id, type: 'label', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 200, h: 40, z: 0, text, variable, style: {} })
         onClose()
+      }} onAction={(action, text) => {
+        const id = globalThis.crypto?.randomUUID?.() ?? 'action-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+        addElement(panelId, { id, type: 'moduleAction', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 120, h: 64, z: 0, text, action })
+        onClose()
       }} />}
 
       {pickerOpen && (

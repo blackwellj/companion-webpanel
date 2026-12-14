@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import type { ModuleActionValue } from '@cwp/shared'
 
 type Scalar = string | number | boolean
-type Value = Scalar | Scalar[] | null
+type Value = ModuleActionValue
 export interface ModuleOption {
   id: string
   type: string
@@ -23,9 +24,11 @@ export function defaultOptions(options: ModuleOption[]): Record<string, Value> {
   return Object.fromEntries(options.filter(o => o.type !== 'static-text').map(o => [o.id, o.default ?? (o.type === 'checkbox' ? false : o.type === 'multidropdown' ? [] : o.type === 'number' ? o.min ?? 0 : '')]))
 }
 
-export function ModuleOptions({ title, options }: { title: string; options: ModuleOption[] }) {
+export function ModuleOptions({ title, options, onConfirm }: { title: string; options: ModuleOption[]; onConfirm?: (values: Record<string, Value>) => void }) {
   const [values, setValues] = useState(() => defaultOptions(options))
   const set = (id: string, value: Value) => setValues(v => ({ ...v, [id]: value }))
+  const supported = options.every(o => ['static-text', 'checkbox', 'number', 'dropdown', 'multidropdown', 'textinput'].includes(o.type))
+  const valid = options.every(o => o.type !== 'dropdown' || o.allowCustom || (o.choices ?? []).some(c => c.id === values[o.id])) && options.every(o => o.type !== 'number' || (typeof values[o.id] === 'number' && Number.isFinite(values[o.id]) && (o.min === undefined || Number(values[o.id]) >= o.min) && (o.max === undefined || Number(values[o.id]) <= o.max)))
   return <section style={{ borderTop: '1px solid #39465a', paddingTop: 12, display: 'grid', gap: 10 }}>
     <strong>{title}</strong>
     {options.length === 0 && <span>No parameters required.</span>}
@@ -46,6 +49,8 @@ export function ModuleOptions({ title, options }: { title: string; options: Modu
         {o.tooltip && <small>{o.tooltip}</small>}
       </label>
     })}
-    <details><summary>Configured parameters (preview only)</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(Object.fromEntries(Object.entries(values).filter(([key]) => !options.some(o => o.id === key && o.type === 'secret-text'))), null, 2)}</pre></details>
+    {onConfirm && <button disabled={!supported || !valid} onClick={() => onConfirm(values)} style={{ ...field, background: '#235eaa' }}>Add action button</button>}
+    {onConfirm && !supported && <small>One or more parameter types require further support before this action can be added.</small>}
+    <details><summary>Configured parameters</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(Object.fromEntries(Object.entries(values).filter(([key]) => !options.some(o => o.id === key && o.type === 'secret-text'))), null, 2)}</pre></details>
   </section>
 }

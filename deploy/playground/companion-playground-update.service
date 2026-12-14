@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy CI-approved Companion WebPanel playground commits
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/companion-playground-update
+TimeoutStartSec=15min
+UMask=0077

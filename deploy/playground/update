@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+cd /var/lib/companion-playground
+exec 9>update.lock
+flock -n 9 || exit 0
+
+repository=https://github.com/blackwellj/companion-webpanel.git
+api=https://api.github.com/repos/blackwellj/companion-webpanel
+app=companion-playground-webpanel
+previous=$app-previous
+
+exists() { docker container inspect "$1" >/dev/null 2>&1; }
+revision() { docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1"; }
+healthy() {
+  local sha=$1
+  for ((attempt=0; attempt<12; attempt++)); do
+    if curl -fsS --max-time 3 http://127.0.0.1:18090/ >/dev/null 2>&1 &&
+       docker exec "$app" node probe.cjs http://127.0.0.1:8080 "$sha"; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+recover() {
+  if exists "$previous"; then
+    echo "Restoring previous WebPanel container"
+    if exists "$app"; then
+      docker rm -f "$app"
+    fi
+    docker rename "$previous" "$app"
+    docker start "$app"
+    healthy "$(revision "$app")"
+  elif exists "$app"; then
+    if [[ $(revision "$app") == "$(cat pending)" ]]; then
+      docker rm -f "$app"
+    elif [[ $(docker inspect --format '{{.State.Running}}' "$app") == false ]]; then
+      docker start "$app"
+    fi
+  fi
+  rm -f pending
+}
+
+# Keep a transaction marker across power loss and treat an interrupted rollout as failed.
+if [[ -f pending ]]; then
+  recover
+elif exists "$previous"; then
+  docker rm "$previous"
+fi
+
+sha=$(git ls-remote --exit-code "$repository" refs/heads/playground | cut -f1)
+[[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+if exists "$app" && [[ $(revision "$app") == "$sha" ]]; then
+  exit 0
+fi
+if [[ -f rejected && $(cat rejected) == "$sha" ]]; then
+  exit 0
+fi
+
+# Require a successful push run of this repository's CI workflow for the candidate SHA.
+runs=$(curl -fsS --retry 2 --max-time 15 -H 'Accept: application/vnd.github+json' \
+  "$api/actions/workflows/ci.yml/runs?branch=playground&event=push&head_sha=$sha&per_page=30")
+if ! jq -e --arg sha "$sha" '
+  .workflow_runs | any(.head_sha == $sha and .head_branch == "playground"
+    and .event == "push" and .status == "completed" and .conclusion == "success")
+' <<<"$runs" >/dev/null; then
+  echo "Waiting for successful CI on $sha"
+  exit 0
+fi
+
+if [[ ! -d source.git ]]; then
+  git init --bare source.git
+fi
+git --git-dir=source.git fetch --no-tags "$repository" refs/heads/playground
+[[ $(git --git-dir=source.git rev-parse FETCH_HEAD) == "$sha" ]] || exit 0
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+git --git-dir=source.git archive "$sha" | tar -x -C "$build"
+image=$app:$sha
+echo "Building CI-approved WebPanel $sha"
+docker build --label "org.opencontainers.image.revision=$sha" --build-arg "REVISION=$sha" \
+  -f "$build/deploy/playground/Dockerfile" -t "$image" "$build"
+[[ $(git ls-remote --exit-code "$repository" refs/heads/playground | cut -f1) == "$sha" ]] || exit 0
+
+printf '%s\n' "$sha" > pending
+if exists "$app"; then
+  docker stop "$app"
+  docker rename "$app" "$previous"
+fi
+
+if docker run -d --name "$app" --network companion-playground --restart unless-stopped \
+  --log-driver local --cap-drop ALL --security-opt no-new-privileges \
+  --publish 127.0.0.1:18090:8080 -v "$PWD/webpanel:/data" "$image" && healthy "$sha"; then
+  rm -f pending rejected
+  echo "Deployed $sha"
+  if exists "$previous"; then
+    old=$(revision "$previous")
+    docker rm "$previous"
+    if [[ -f previous-revision && $(cat previous-revision) != "$old" ]]; then
+      docker image rm "$app:$(cat previous-revision)" || true
+    fi
+    printf '%s\n' "$old" > previous-revision
+  fi
+else
+  docker logs --tail 40 "$app" || true
+  printf '%s\n' "$sha" > rejected
+  recover
+  echo "WebPanel rollout failed for $sha"
+  exit 1
+fi

@@ -6,6 +6,7 @@
  *
  * Umgebungsvariablen:
  *  SETTINGS_PATH   Pfad zur Settings-JSON (default: ../../CompanionWebpannelSettings.json)
+ *  SERVE_FRONTEND  Serve the built PWA from the backend when set to 1
  *  CLIENT_WS_PORT  Port für Frontend-WS und HTTP-API (default: 8080)
  */
 import * as fs from 'fs'
@@ -42,7 +43,10 @@ function loadSettings(): Settings {
 async function main(): Promise<void> {
   const settings = loadSettings()
 
-  const backend = await createBackend(settings, CLIENT_WS_PORT, SETTINGS_PATH)
+  const staticDir = process.env.SERVE_FRONTEND === '1'
+    ? path.resolve(__dirname, '../../frontend/dist')
+    : undefined
+  const backend = await createBackend(settings, CLIENT_WS_PORT, SETTINGS_PATH, undefined, staticDir)
 
   let shuttingDown = false
 

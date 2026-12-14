@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { ModuleVariableBinding } from '@cwp/shared'
 import { useAppStore } from '../../store/useAppStore'
 
-interface Item { id: string; label: string; description?: string }
+import { ModuleOptions, type ModuleOption } from './ModuleOptions'
+
+interface Item { id: string; label: string; description?: string; options?: ModuleOption[] }
 interface Catalog {
   connections: { id: string; label: string; moduleId: string; enabled: boolean }[]
   variables: Record<string, Item[]>
@@ -20,6 +22,8 @@ export function ModuleItemPicker({ onClose, onConfirm }: { onClose: () => void; 
   const [connection, setConnection] = useState('')
   const [kind, setKind] = useState<Kind>('variables')
   const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<Item | null>(null)
+  useEffect(() => { setSelected(null) }, [hostId, connection, kind])
   useEffect(() => {
     if (!hostId) return
     const controller = new AbortController()
@@ -42,11 +46,12 @@ export function ModuleItemPicker({ onClose, onConfirm }: { onClose: () => void; 
       <label>Item type<select style={field} value={kind} onChange={e => setKind(e.target.value as Kind)}><option value="variables">Variables</option><option value="actions">Actions (browse)</option><option value="feedbacks">Feedbacks (browse)</option></select></label>
       <input aria-label="Search module items" placeholder="Search module items" style={field} value={search} onChange={e => setSearch(e.target.value)} />
       {error ? <div role="alert">{error}</div> : !catalog ? <div>Loading module items…</div> : <>
-        {kind !== 'variables' && <div style={{ color: '#f4bc73' }}>Catalogue preview: direct execution and feedback binding are not yet implemented.</div>}
+        {kind !== 'variables' && <div style={{ color: '#f4bc73' }}>Select an item to configure its real module parameters. Execution and feedback binding are not yet enabled.</div>}
         <div style={{ maxHeight: 320, overflowY: 'auto', display: 'grid', gap: 4 }}>
           {items.length === 0 && <div>No matching items</div>}
-          {items.map(item => <button key={item.id} disabled={kind !== 'variables'} style={{ ...field, textAlign: 'left' }} onClick={() => onConfirm({ hostId, label: connection, name: item.id }, item.label)}>{item.label}<div style={{ fontSize: 11, opacity: .65 }}>{item.id}</div></button>)}
+          {items.map(item => <button key={item.id} aria-pressed={selected?.id === item.id} style={{ ...field, textAlign: 'left', borderColor: selected?.id === item.id ? '#4a9eff' : '#39465a' }} onClick={() => kind === 'variables' ? onConfirm({ hostId, label: connection, name: item.id }, item.label) : setSelected(item)}>{item.label}<div style={{ fontSize: 11, opacity: .65 }}>{item.id}</div></button>)}
         </div>
+        {selected && kind !== 'variables' && <ModuleOptions key={hostId + ':' + connection + ':' + kind + ':' + selected.id} title={selected.label} options={selected.options ?? []} />}
       </>}
     </div>
   </div>

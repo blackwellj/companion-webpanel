@@ -1,8 +1,8 @@
 import { WebSocket } from 'ws'
 
-export interface ModuleItem { id: string; label: string; description?: string }
+export interface ModuleItem { id: string; label: string; description?: string; options?: Record<string, unknown>[] }
 export interface ModuleConnection { id: string; label: string; moduleId: string; enabled: boolean }
-type Definitions = Record<string, Record<string, { label?: string; name?: string; description?: string }>>
+type Definitions = Record<string, Record<string, { label?: string; name?: string; description?: string; options?: Record<string, unknown>[] }>>
 export interface ModuleCatalog {
   connections: ModuleConnection[]
   variables: Record<string, ModuleItem[]>
@@ -15,6 +15,7 @@ export function normalizeDefinitions(definitions: Definitions): Record<string, M
   return Object.fromEntries(Object.entries(definitions).map(([key, items]) => [key,
     Object.entries(items).map(([id, item]) => ({
       id, label: item.label ?? item.description ?? item.name ?? id, description: item.description,
+      ...(Array.isArray(item.options) ? { options: item.options } : {}),
     })).sort((a, b) => a.label.localeCompare(b.label))]))
 }
 

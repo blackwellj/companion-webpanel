@@ -27,7 +27,7 @@ export function defaultOptions(options: ModuleOption[]): Record<string, Value> {
 export function ModuleOptions({ title, options, onConfirm }: { title: string; options: ModuleOption[]; onConfirm?: (values: Record<string, Value>) => void }) {
   const [values, setValues] = useState(() => defaultOptions(options))
   const set = (id: string, value: Value) => setValues(v => ({ ...v, [id]: value }))
-  const supported = options.every(o => ['static-text', 'checkbox', 'number', 'dropdown', 'multidropdown', 'textinput'].includes(o.type))
+  const supported = options.every(o => ['static-text', 'checkbox', 'number', 'dropdown', 'multidropdown', 'textinput', 'internal:custom_variable'].includes(o.type))
   const valid = options.every(o => o.type !== 'dropdown' || o.allowCustom || (o.choices ?? []).some(c => c.id === values[o.id])) && options.every(o => o.type !== 'number' || (typeof values[o.id] === 'number' && Number.isFinite(values[o.id]) && (o.min === undefined || Number(values[o.id]) >= o.min) && (o.max === undefined || Number(values[o.id]) <= o.max)))
   return <section style={{ borderTop: '1px solid #39465a', paddingTop: 12, display: 'grid', gap: 10 }}>
     <strong>{title}</strong>
@@ -44,7 +44,7 @@ export function ModuleOptions({ title, options, onConfirm }: { title: string; op
               <option value="-1">Select…</option>{choices.map((c, index) => <option key={index} value={index}>{c.label}</option>)}
             </select>{o.allowCustom && <input style={field} value={String(value ?? '')} onChange={e => set(o.id, e.target.value)} />}</>
           : o.type === 'multidropdown' ? <select style={field} multiple value={choices.flatMap((c, index) => Array.isArray(value) && value.includes(c.id) ? [String(index)] : [])} onChange={e => set(o.id, Array.from(e.target.selectedOptions).map(option => choices[Number(option.value)].id))}>{choices.map((c, index) => <option key={index} value={index}>{c.label}</option>)}</select>
-          : o.type === 'textinput' || o.type === 'secret-text' ? o.multiline ? <textarea style={field} value={String(value ?? '')} onChange={e => set(o.id, e.target.value)} /> : <input style={field} type={o.type === 'secret-text' ? 'password' : 'text'} value={String(value ?? '')} onChange={e => set(o.id, e.target.value)} />
+          : o.type === 'textinput' || o.type === 'secret-text' || o.type === 'internal:custom_variable' ? o.multiline ? <textarea style={field} value={String(value ?? '')} onChange={e => set(o.id, e.target.value)} /> : <input style={field} type={o.type === 'secret-text' ? 'password' : 'text'} value={String(value ?? '')} onChange={e => set(o.id, e.target.value)} />
           : <span style={{ color: '#f4bc73' }}>Unsupported field type: {o.type}</span>}
         {o.tooltip && <small>{o.tooltip}</small>}
       </label>

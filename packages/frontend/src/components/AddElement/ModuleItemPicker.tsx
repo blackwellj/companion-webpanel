@@ -35,7 +35,7 @@ export function ModuleItemPicker({ onClose, onConfirm, onAction }: { onClose: ()
     return () => controller.abort()
   }, [hostId])
   const labels = [...new Set([...(catalog?.connections.map(c => c.label) ?? []), ...Object.keys(catalog?.variables ?? {}), ...(catalog?.actions.internal || catalog?.feedbacks.internal ? ['internal'] : [])])]
-  const id = catalog?.connections.find(c => c.label === connection)?.id ?? ''
+  const id = catalog?.connections.find(c => c.label === connection)?.id ?? (connection === 'internal' ? 'internal' : '')
   const items = (catalog?.[kind][kind === 'variables' ? connection : id] ?? []).filter(item =>
     (item.label + ' ' + item.id + ' ' + (item.description ?? '')).toLowerCase().includes(search.toLowerCase()))
   return <div role="dialog" aria-modal="true" aria-label="Module item picker" style={{ position: 'fixed', inset: 0, zIndex: 3000, background: '#0009', display: 'grid', placeItems: 'center', padding: 12 }}>

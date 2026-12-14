@@ -28,6 +28,7 @@ import {
   VSnapshotMessage,
 } from '@cwp/shared'
 import { PageNameResolver } from './pageNames'
+import { readModuleCatalog, readModuleValue } from './moduleCatalog'
 import { getLanAddresses } from './netInfo'
 
 export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
@@ -215,6 +216,30 @@ export class ClientServer {
             res.writeHead(400, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ error: 'Ungültiger Request-Body' }))
           }
+        })
+
+      } else if (req.method === 'GET' && ['/api/module-catalog', '/api/module-value'].includes(req.url?.split('?')[0] ?? '')) {
+        const url = new URL(req.url!, 'http://localhost')
+        const host = this.settings.hosts.find(h => h.id === url.searchParams.get('hostId'))
+        const label = url.searchParams.get('label')
+        const name = url.searchParams.get('name')
+        const catalog = url.pathname === '/api/module-catalog'
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        if (!host || (!catalog && (!label || !name || label.length > 256 || name.length > 512))) {
+          res.writeHead(400)
+          res.end(JSON.stringify({ error: 'Invalid module request' }))
+          return
+        }
+        const request = catalog
+          ? readModuleCatalog(host.host, host.httpPort ?? 8000)
+          : readModuleValue(host.host, host.httpPort ?? 8000, label!, name!).then(value => ({ value }))
+        void request.then(result => {
+          res.writeHead(200)
+          res.end(JSON.stringify(result))
+        }).catch(() => {
+          res.writeHead(502)
+          res.end(JSON.stringify({ error: 'Companion module data unavailable' }))
         })
 
       } else if (req.method === 'GET' && req.url?.startsWith('/api/page-names')) {

@@ -126,9 +126,16 @@ export interface ShapeElement extends BaseElement {
   }
 }
 
+export interface ModuleVariableBinding {
+  hostId: string
+  label: string
+  name: string
+}
+
 export interface LabelElement extends BaseElement {
   type: 'label'
   text: string
+  variable?: ModuleVariableBinding
   style?: {
     color?: string
     fontSize?: number

@@ -1,4 +1,4 @@
-import type {AnyElement,NativeChannelStrip,Panel} from '@cwp/shared'
+import type {AnyElement,NativeChannelStrip} from '@cwp/shared'
 export function newId(){return globalThis.crypto?.randomUUID?.()??'widget-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
 // Explicit paths avoid accidentally changing unrelated frequencies, gains or IDs.
 export type ChannelRule={path:string;mode:'number'|'text';pattern:string}

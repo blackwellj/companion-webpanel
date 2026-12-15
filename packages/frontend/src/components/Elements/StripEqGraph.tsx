@@ -10,7 +10,7 @@ export function StripEqGraph({element,panelId,mode}:{element:NativeChannelStrip;
  const [values,setValues]=useState<Partial<Record<StripSlot,number>>>({}),[error,setError]=useState('')
  const queues=useRef(new Map<StripSlot,LatestValueSender<number>>()),drag=useRef<number|null>(null),recent=useRef(new Map<StripSlot,number>())
  const bound=(slot:StripSlot|null):ModuleInputElement|undefined=>{if(!slot)return;const c=stripControl(element,slot);return c?.type==='moduleInput'?c:undefined}
- const signature=JSON.stringify(bands.flatMap(b=>b.slice(0,3)).filter((s):s is StripSlot=>typeof s==='string').map(slot=>[slot,bound(slot)]))
+ const signature=JSON.stringify(bands.flatMap(([g,f,q])=>q?[g,f,q]:[g,f]).map(slot=>[slot,bound(slot)]))
  useEffect(()=>{
   setValues({});setError('');const cleanup:(()=>void)[]=[]
   if(mode!=='view')return

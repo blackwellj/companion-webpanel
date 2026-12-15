@@ -310,6 +310,15 @@
         },
         {
           "$ref": "#/$defs/ModuleActionElement"
+        },
+        {
+          "$ref": "#/$defs/ModuleInputElement"
+        },
+        {
+          "$ref": "#/$defs/NativeChannelStrip"
+        },
+        {
+          "$ref": "#/$defs/MediaElement"
         }
       ]
     },
@@ -910,6 +919,439 @@
                       }
                     ]
                   }
+                }
+              }
+            },
+            "feedback": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "connectionId",
+                "definitionId",
+                "options"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "activeColor": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "ModuleInputElement": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "inputKind",
+            "text",
+            "action",
+            "parameter",
+            "min",
+            "max",
+            "step"
+          ],
+          "properties": {
+            "type": {
+              "const": "moduleInput"
+            },
+            "inputKind": {
+              "enum": [
+                "fader",
+                "text"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "action": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "connectionId",
+                "definitionId",
+                "options"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "parameter": {
+              "type": "string"
+            },
+            "readback": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "orientation": {
+              "enum": [
+                "vertical",
+                "horizontal"
+              ]
+            },
+            "color": {
+              "type": "string"
+            },
+            "presentation": {
+              "enum": [
+                "slider",
+                "knob"
+              ]
+            },
+            "scale": {
+              "enum": [
+                "linear",
+                "log"
+              ]
+            },
+            "unit": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "NativeChannelStrip": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text",
+            "meterMin",
+            "meterMax",
+            "controls"
+          ],
+          "properties": {
+            "type": {
+              "const": "nativeChannelStrip"
+            },
+            "text": {
+              "type": "string"
+            },
+            "nameVariable": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "meterLeft": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "meterRight": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "meterMin": {
+              "type": "number"
+            },
+            "meterMax": {
+              "type": "number"
+            },
+            "controls": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "fader": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "pan": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "nameInput": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "mute": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "solo": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "gain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "hpfFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowMidGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowMidFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowMidQ": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighMidGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighMidFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighMidQ": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "hpf": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "eqEnable": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                }
+              }
+            },
+            "showEq": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "MediaElement": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "mediaKind",
+            "text",
+            "url",
+            "source"
+          ],
+          "properties": {
+            "type": {
+              "const": "media"
+            },
+            "mediaKind": {
+              "enum": [
+                "video",
+                "chat",
+                "web"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "source": {
+              "enum": [
+                "embed",
+                "direct"
+              ]
+            },
+            "autoplay": {
+              "type": "boolean"
+            },
+            "muted": {
+              "type": "boolean"
+            },
+            "fit": {
+              "enum": [
+                "contain",
+                "cover"
+              ]
+            },
+            "showHeader": {
+              "type": "boolean"
+            },
+            "crop": {
+              "type": "object",
+              "required": [
+                "top",
+                "right",
+                "bottom",
+                "left",
+                "zoom"
+              ],
+              "properties": {
+                "top": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "right": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "bottom": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "left": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "zoom": {
+                  "type": "number",
+                  "minimum": 25,
+                  "maximum": 300
                 }
               }
             }

@@ -138,8 +138,53 @@ export interface ModuleActionElement extends BaseElement {
   text: string
   action: ModuleActionBinding
   color?: string
+  feedback?: ModuleActionBinding
+  activeColor?: string
 }
 
+export interface ModuleInputElement extends BaseElement {
+  type: 'moduleInput'
+  inputKind: 'fader' | 'text'
+  text: string
+  action: ModuleActionBinding
+  parameter: string
+  readback?: ModuleVariableBinding
+  min: number
+  max: number
+  step: number
+  orientation?: 'vertical' | 'horizontal'
+  presentation?: 'slider' | 'knob'
+  scale?: 'linear' | 'log'
+  unit?: string
+  color?: string
+}
+export const STRIP_SLOTS = ["fader","pan","nameInput","mute","solo","gain","hpfFrequency","eqLowGain","eqLowFrequency","eqLowMidGain","eqLowMidFrequency","eqLowMidQ","eqHighMidGain","eqHighMidFrequency","eqHighMidQ","eqHighGain","eqHighFrequency","hpf","eqEnable"] as const
+export type StripSlot = typeof STRIP_SLOTS[number]
+export function stripSlotIsButton(slot: StripSlot): boolean {
+  return slot === 'mute' || slot === 'solo' || slot === 'hpf' || slot === 'eqEnable'
+}
+export const STRIP_LABELS: Record<StripSlot,string> = {
+ fader:'Level',pan:'Pan',nameInput:'Name',mute:'Mute',solo:'Solo',gain:'Gain',hpf:'HPF',hpfFrequency:'HPF Hz',eqEnable:'EQ',
+ eqLowGain:'Low gain',eqLowFrequency:'Low Hz',eqLowMidGain:'Low mid gain',eqLowMidFrequency:'Low mid Hz',eqLowMidQ:'Low mid Q',
+ eqHighMidGain:'High mid gain',eqHighMidFrequency:'High mid Hz',eqHighMidQ:'High mid Q',eqHighGain:'High gain',eqHighFrequency:'High Hz'
+}
+export interface NativeChannelStrip extends BaseElement {
+  type: 'nativeChannelStrip'
+  text: string
+  nameVariable?: ModuleVariableBinding
+  meterLeft?: ModuleVariableBinding
+  meterRight?: ModuleVariableBinding
+  meterMin: number
+  meterMax: number
+  showEq?: boolean
+  controls: Partial<Record<StripSlot, ModuleInputElement | ModuleActionElement>>
+}
+export function stripControl(element: NativeChannelStrip, slot: string | null): ModuleInputElement | ModuleActionElement | undefined {
+  if (!STRIP_SLOTS.includes(slot as StripSlot)) return undefined
+  const child = element.controls[slot as StripSlot]
+  if (!child || child.type !== (stripSlotIsButton(slot as StripSlot) ? 'moduleAction' : 'moduleInput')) return undefined
+  return child
+}
 export interface ModuleVariableBinding {
   hostId: string
   label: string
@@ -249,11 +294,34 @@ export interface VirtualCompanionDeckElement extends BaseElement {
   }
 }
 
+export interface MediaCrop {
+  top: number
+  right: number
+  bottom: number
+  left: number
+  zoom: number
+}
+export interface MediaElement extends BaseElement {
+  type: 'media'
+  mediaKind: 'video' | 'chat' | 'web'
+  text: string
+  url: string
+  source: 'embed' | 'direct'
+  autoplay?: boolean
+  muted?: boolean
+  fit?: 'contain' | 'cover'
+  showHeader?: boolean
+  crop?: MediaCrop
+}
+
 export type AnyElement =
   | CompanionButtonElement
   | ShapeElement
   | LabelElement
   | ModuleActionElement
+  | ModuleInputElement
+  | NativeChannelStrip
+  | MediaElement
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

@@ -1,0 +1,12 @@
+import type {StripSlot,ModuleInputElement} from '@cwp/shared'
+export function stripDefaults(slot:StripSlot):Pick<ModuleInputElement,'min'|'max'|'step'|'orientation'|'presentation'|'scale'|'unit'>{
+ const base={min:-60,max:10,step:.1,orientation:'vertical' as const,presentation:'slider' as const,scale:'linear' as const,unit:'dB'}
+ if(slot==='fader'||slot==='nameInput')return base
+ const knob={...base,presentation:'knob' as const}
+ if(slot==='pan')return {...knob,min:-1,max:1,step:.01,unit:''}
+ if(slot==='gain')return {...knob,min:-12,max:60}
+ if(slot==='hpfFrequency')return {...knob,min:20,max:400,step:1,unit:'Hz',scale:'log'}
+ if(slot.endsWith('Frequency'))return {...knob,min:20,max:20000,step:1,unit:'Hz',scale:'log'}
+ if(slot.endsWith('Q'))return {...knob,min:.1,max:10,step:.1,unit:'Q',scale:'log'}
+ return {...knob,min:-15,max:15}
+}

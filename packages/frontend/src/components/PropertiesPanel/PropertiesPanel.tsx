@@ -17,6 +17,9 @@ import { CanvasSettings } from './CanvasSettings'
 import { CompanionButtonProps } from './CompanionButtonProps'
 import { ShapeProps } from './ShapeProps'
 import { LabelProps } from './LabelProps'
+import { MediaProps } from './MediaProps'
+import { NativeStripProps } from './NativeStripProps'
+import { ModuleInputProps } from './ModuleInputProps'
 import { ModuleActionProps } from './ModuleActionProps'
 import { ChannelStripProps } from './ChannelStripProps'
 import { VirtualCompanionDeckProps } from './VirtualCompanionDeckProps'
@@ -218,6 +221,12 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
             </div>
           </>
         )
+      } else if(singleEl.type==='media'){
+        specificContent=<>{specificContent}<MediaProps element={singleEl} panelId={panel!.id}/></>
+      } else if(singleEl.type==='nativeChannelStrip'){
+        specificContent=<>{specificContent}<NativeStripProps element={singleEl} panelId={panel!.id}/></>
+      } else if (singleEl.type === 'moduleInput') {
+        specificContent = <>{specificContent}<div style={{borderTop:'1px solid #2a3344',paddingTop:12}}><ModuleInputProps element={singleEl} panelId={panel!.id}/></div></>
       } else if (singleEl.type === 'moduleAction') {
         specificContent = <>{specificContent}<div style={{ borderTop: '1px solid #2a3344', paddingTop: 12 }}><ModuleActionProps element={singleEl} panelId={panel!.id} /></div></>
       } else if (singleEl.type === 'label') {

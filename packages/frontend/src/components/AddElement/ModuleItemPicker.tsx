@@ -4,7 +4,7 @@ import { useAppStore } from '../../store/useAppStore'
 
 import { ModuleOptions, type ModuleOption } from './ModuleOptions'
 
-interface Item { id: string; label: string; description?: string; options?: ModuleOption[] }
+interface Item { id: string; label: string; description?: string; options?: ModuleOption[]; feedbackType?: string }
 interface Catalog {
   connections: { id: string; label: string; moduleId: string; enabled: boolean }[]
   variables: Record<string, Item[]>
@@ -14,13 +14,13 @@ interface Catalog {
 type Kind = 'variables' | 'actions' | 'feedbacks'
 const field = { background: '#121821', color: '#e9edf2', border: '1px solid #39465a', borderRadius: 5, padding: 8, width: '100%' }
 
-export function ModuleItemPicker({ onClose, onConfirm, onAction, actionOnly = false }: { onClose: () => void; onConfirm: (binding: ModuleVariableBinding, label: string) => void; onAction: (binding: ModuleActionBinding, label: string) => void; actionOnly?: boolean }) {
+export function ModuleItemPicker({ onClose, onConfirm, onAction, actionOnly = false, onFeedback, variableOnly = false }: { onClose: () => void; onConfirm: (binding: ModuleVariableBinding, label: string) => void; onAction: (binding: ModuleActionBinding, label: string) => void; actionOnly?: boolean; variableOnly?: boolean; onFeedback?: (binding: ModuleActionBinding, label: string) => void }) {
   const settings = useAppStore(s => s.settings)
   const [hostId, setHost] = useState(settings?.activeHostId ?? settings?.hosts[0]?.id ?? '')
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('')
-  const [kind, setKind] = useState<Kind>(actionOnly ? 'actions' : 'variables')
+  const [kind, setKind] = useState<Kind>(onFeedback ? 'feedbacks' : actionOnly ? 'actions' : 'variables')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Item | null>(null)
   useEffect(() => { setSelected(null) }, [hostId, connection, kind])
@@ -43,15 +43,16 @@ export function ModuleItemPicker({ onClose, onConfirm, onAction, actionOnly = fa
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><strong>Select module item</strong><button onClick={onClose}>Close</button></div>
       <label>Companion host<select style={field} value={hostId} onChange={e => setHost(e.target.value)}>{settings?.hosts.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>
       <label>Module connection<select style={field} value={connection} onChange={e => setConnection(e.target.value)}>{labels.map(label => <option key={label} value={label}>{label}</option>)}</select></label>
-      <label>Item type<select disabled={actionOnly} style={field} value={kind} onChange={e => setKind(e.target.value as Kind)}><option value="variables">Variables</option><option value="actions">Actions</option><option value="feedbacks">Feedbacks (browse)</option></select></label>
+      <label>Item type<select disabled={actionOnly || !!onFeedback || variableOnly} style={field} value={kind} onChange={e => setKind(e.target.value as Kind)}><option value="variables">Variables</option><option value="actions">Actions</option><option value="feedbacks">Feedbacks</option></select></label>
       <input aria-label="Search module items" placeholder="Search module items" style={field} value={search} onChange={e => setSearch(e.target.value)} />
       {error ? <div role="alert">{error}</div> : !catalog ? <div>Loading module items…</div> : <>
-        {kind !== 'variables' && <div style={{ color: '#f4bc73' }}>Select an item to configure its real module parameters. Actions become WebPanel buttons; feedback binding is a preview.</div>}
+        {kind !== 'variables' && <div style={{ color: '#f4bc73' }}>Select an item to configure its real module parameters. Boolean feedbacks can be bound to native button colours.</div>}
         <div style={{ maxHeight: 320, overflowY: 'auto', display: 'grid', gap: 4 }}>
           {items.length === 0 && <div>No matching items</div>}
           {items.map(item => <button key={item.id} aria-pressed={selected?.id === item.id} style={{ ...field, textAlign: 'left', borderColor: selected?.id === item.id ? '#4a9eff' : '#39465a' }} onClick={() => kind === 'variables' ? onConfirm({ hostId, label: connection, name: item.id }, item.label) : setSelected(item)}>{item.label}<div style={{ fontSize: 11, opacity: .65 }}>{item.id}</div></button>)}
         </div>
-        {selected && kind !== 'variables' && <ModuleOptions key={hostId + ':' + connection + ':' + kind + ':' + selected.id} title={selected.label} options={selected.options ?? []} onConfirm={kind === 'actions' && id ? options => onAction({ hostId, connectionId: id, definitionId: selected.id, options }, selected.label) : undefined} />}
+        {selected && kind === 'feedbacks' && selected.feedbackType !== 'boolean' && <small>Only boolean feedback can control button colour in this version.</small>}
+        {selected && kind !== 'variables' && <ModuleOptions key={hostId + ':' + connection + ':' + kind + ':' + selected.id} title={selected.label} options={selected.options ?? []} confirmLabel={kind === 'feedbacks' ? 'Bind feedback' : 'Add action button'} onConfirm={kind === 'actions' && id ? options => onAction({ hostId, connectionId: id, definitionId: selected.id, options }, selected.label) : kind === 'feedbacks' && id && onFeedback && selected.feedbackType === 'boolean' ? options => onFeedback({ hostId, connectionId: id, definitionId: selected.id, options }, selected.label) : undefined} />}
       </>}
     </div>
   </div>

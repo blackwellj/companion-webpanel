@@ -3,7 +3,7 @@ name: Build and test
 on:
   pull_request:
   push:
-    branches: [main, feature/native-module-controls]
+    branches: [main, feature/production-control-widgets]
   workflow_dispatch:
 
 permissions:

@@ -1,5 +1,6 @@
 import {useLiveVariable as useVariable} from '../../utils/liveVariables'
 import {defaultLayerFor,stripControl,STRIP_LABELS,type NativeChannelStrip,type StripSlot} from '@cwp/shared'
+import {StripEqGraph} from './StripEqGraph'
 import {ModuleInput} from './ModuleInput'
 import {ModuleActionButton} from './ModuleActionButton'
 export function meterFraction(raw:string|null,min:number,max:number):number|null{
@@ -24,7 +25,7 @@ export function NativeStrip({element,panelId,mode}:{element:NativeChannelStrip;p
  {element.controls.nameInput&&<div style={{height:65}}>{child('nameInput')}</div>}
  {row(['gain','hpfFrequency','pan'])}
  {element.controls.hpf&&<div style={{height:30}}>{child('hpf')}</div>}
- {hasEq&&element.showEq!==false&&<div style={{display:'grid',gap:3,flexShrink:0}}><div style={{fontSize:10,color:'#aab8c9',textAlign:'center'}}>EQUALISER</div>{element.controls.eqEnable&&<div style={{height:28}}>{child('eqEnable')}</div>}{eqRows.map((keys,i)=><div key={i}>{row(keys)}</div>)}</div>}
+ {hasEq&&element.showEq!==false&&<div style={{display:'grid',gap:3,flexShrink:0}}><div style={{fontSize:10,color:'#aab8c9',textAlign:'center'}}>EQUALISER</div>{element.controls.eqEnable&&<div style={{height:28}}>{child('eqEnable')}</div>}{element.showEqGraph&&<StripEqGraph element={element} panelId={panelId} mode={mode}/>}{eqRows.map((keys,i)=><div key={i}>{row(keys)}</div>)}</div>}
  {element.showDynamics!==false&&<>{section('COMPRESSOR','compressor',[['compThreshold','compRatio','compMakeup'],['compAttack','compRelease']])}{section('GATE','gate',[['gateThreshold','gateRange'],['gateAttack','gateRelease']])}</>}
  {element.showAux!==false&&(['aux1','aux2','aux3','aux4','aux5','aux6','aux7','aux8'] as const).some(k=>element.controls[k])&&<><small style={{textAlign:'center'}}>AUX SENDS</small>{row(['aux1','aux2','aux3','aux4'])}{row(['aux5','aux6','aux7','aux8'])}</>}
  <div style={{display:'flex',gap:4,height:44}}><div style={{flex:1,minWidth:0}}>{child('mute')}</div><div style={{flex:1,minWidth:0}}>{child('solo')}</div></div>

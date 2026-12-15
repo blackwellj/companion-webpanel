@@ -39,3 +39,7 @@ Generate channels from a configured strip using explicit parameter paths and cha
 ## Production tools and shared readback
 
 Add Page navigation / banks, Connection status or Video multiview from the element menu. Page navigation switches existing panels; use separate panels as mixer banks. Connection status reports existing Companion satellite session state, not individual equipment connectivity. Multiview supports up to 16 sources with configurable tally variable per source. Shared readback batches up to 32 variable requests into a single browser request and deduplicates identical variables; the backend still queries Companion HTTP per unique variable. Widget and surface template files preserve bindings and must be reviewed before use on another host. Import/export is available in Properties.
+
+## Interactive EQ graph
+
+Enable Show interactive EQ graph. Bound gain/frequency pairs appear as draggable points; changes dispatch to the existing native inputs. Q readback influences the estimated curve. The graph assumes peaking biquads at 48 kHz, and is not a measurement or a model of shelf filters, bypass, or equipment-specific processing. Configure EQ readback variables for live state.

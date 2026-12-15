@@ -178,6 +178,7 @@ export interface NativeChannelStrip extends BaseElement {
   meterMin: number
   meterMax: number
   showEq?: boolean
+  showEqGraph?: boolean
   showDynamics?: boolean
   showAux?: boolean
   stripRole?: 'channel' | 'group' | 'master'

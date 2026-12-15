@@ -1333,6 +1333,9 @@
                 "group",
                 "master"
               ]
+            },
+            "showEqGraph": {
+              "type": "boolean"
             }
           }
         }

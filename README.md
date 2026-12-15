@@ -1,4 +1,6 @@
-# ProductionPanel
+# Sidekick
+
+**Your companion to Companion.**
 
 An independent open source production control surface maintained by James Blackwell. Build a browser-based control desk for live events, broadcasting, streaming and AV systems using Bitfocus Companion.
 
@@ -23,18 +25,18 @@ npm run build
 npm start
 ```
 
-Open the address printed by the backend. The desktop wrapper can be built using `npm run build:electron`; platform installers are not yet published as ProductionPanel releases.
+Open the address printed by the backend. The desktop wrapper can be built using `npm run build:electron`; platform installers are not yet published as Sidekick releases.
 
 ## Documentation
 
 - [Native module controls and production tools](docs/module-actions.md)
-- [Original Webpanel documentation](docs/upstream-readme.md) (historical; upstream downloads and branding do not describe ProductionPanel releases)
+- [Original Webpanel documentation](docs/upstream-readme.md) (historical; upstream downloads and branding do not describe Sidekick releases)
 - [Development and release policy](docs/development.md)
 
 ## Credits and licence
 
-ProductionPanel is derived from [Companion Webpanel](https://github.com/mairginter/companion-webpanel), originally developed by mairginter. Original source history, copyright notices and the [GNU GPL version 3 licence](LICENSE) are retained. This fork is independently maintained and is not an official Bitfocus product. Modified source is distributed under the existing GPL terms.
+Sidekick is derived from [Companion Webpanel](https://github.com/mairginter/companion-webpanel), originally developed by mairginter. Original source history, copyright notices and the [GNU GPL version 3 licence](LICENSE) are retained. This fork is independently maintained and is not an official Bitfocus product. Modified source is distributed under the existing GPL terms.
 
 ## Support
 
-Report ProductionPanel-specific issues in this repository. Do not report experimental fork-specific behaviour to the original project unless reproduced there.
+Report Sidekick-specific issues in this repository. Do not report experimental fork-specific behaviour to the original project unless reproduced there.

@@ -1,5 +1,5 @@
 appId: com.companionwebpanel.app
-productName: ProductionPanel
+productName: Sidekick
 copyright: "Copyright © 2026"
 
 # ASAR-Archivierung: alle App-Dateien in einem komprimierten Bundle.
@@ -40,7 +40,7 @@ win:
   icon: packages/electron/assets/icon.ico
 
 portable:
-  artifactName: "ProductionPanel-${version}.exe"
+  artifactName: "Sidekick-${version}.exe"
 
 # macOS
 mac:
@@ -51,4 +51,4 @@ mac:
   category: public.app-category.utilities
 
 dmg:
-  title: "ProductionPanel ${version}"
+  title: "Sidekick ${version}"

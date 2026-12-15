@@ -33,7 +33,7 @@ export class PanelWindow {
       minHeight: 400,
       backgroundColor: '#0f141a',
       icon: this.iconPath,
-      title: 'ProductionPanel',
+      title: 'Sidekick',
       autoHideMenuBar: true,
       webPreferences: {
         nodeIntegration: false,

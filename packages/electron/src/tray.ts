@@ -40,7 +40,7 @@ export class AppTray {
   create(): void {
     const icon = this.getIcon(this.currentStatus)
     this.tray = new Tray(icon)
-    this.tray.setToolTip('Companion Webpanel')
+    this.tray.setToolTip('Sidekick')
     this.rebuildMenu()
 
     // Doppelklick auf Tray-Icon → Fenster zeigen (Windows/Linux)

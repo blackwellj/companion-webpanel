@@ -112,10 +112,9 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
   // Collapsed-Zustand: schmaler Tab am Rand
   if (!open) {
     const tabStyle: React.CSSProperties = {
-      position: 'absolute',
-      top: '50%',
-      [side]: 0,
-      transform: 'translateY(-50%)',
+      order: side === 'left' ? -1 : 1,
+      alignSelf: 'center',
+      flexShrink: 0,
       background: '#1a2030',
       border: '1px solid #2a3344',
       borderRadius: side === 'right' ? '8px 0 0 8px' : '0 8px 8px 0',
@@ -140,11 +139,9 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
   }
 
   const panelStyle: React.CSSProperties = {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    [side]: 0,
-    width: PANEL_W,
+    order: side === 'left' ? -1 : 1,
+    flex: `0 0 min(${PANEL_W}px, 42%)`,
+    minWidth: 0,
     background: 'rgba(18,24,33,0.97)',
     borderLeft: side === 'right' ? '1px solid #2a3344' : undefined,
     borderRight: side === 'left' ? '1px solid #2a3344' : undefined,

@@ -12,6 +12,7 @@ import { useRef, useState, useCallback, useMemo, useEffect } from 'react'
 import {
   DndContext,
   DragMoveEvent,
+  DragStartEvent,
   DragEndEvent,
   PointerSensor,
   useSensor,
@@ -23,7 +24,7 @@ import { useAppStore, selectZoom, selectAutoZoom } from '../../store/useAppStore
 import { computeFitZoom, MANUAL_ZOOM_MIN, MANUAL_ZOOM_MAX } from '../../utils/deviceView'
 import { getTextureCss, getTextureBackgroundSize } from '../../utils/textures'
 import { DragDeltaContext } from '../../context/DragDeltaContext'
-import { createMagneticSnapModifier } from '../../canvas/snapModifier'
+import { createMagneticSnapModifier, magneticSnap } from '../../canvas/snapModifier'
 import { CompanionButtonElement } from '../Elements/CompanionButtonElement'
 import { ShapeElement } from '../Elements/ShapeElement'
 import { LabelElement } from '../Elements/LabelElement'
@@ -54,7 +55,6 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   const mode = useAppStore((s) => s.mode)
   const panel = useAppStore((s) => s.getActivePanel())
   const clearSelection = useAppStore((s) => s.clearSelection)
-  const selectedIds = useAppStore((s) => s.selectedIds)
   const selectElements = useAppStore((s) => s.selectElements)
   const updateElementGeometry = useAppStore((s) => s.updateElementGeometry)
   const saveUndoSnapshot = useAppStore((s) => s.saveUndoSnapshot)
@@ -68,6 +68,16 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   const scrollWrapperRef = useRef<HTMLDivElement>(null)
 
   const containerRef = useRef<HTMLDivElement>(null)
+  const dragTargets = useRef<string[]>([])
+  const dropPointer = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (mode !== 'edit') return
+    const captureDrop = (e: PointerEvent) => {
+      if (e.isPrimary && dragTargets.current.length) dropPointer.current = { x: e.clientX, y: e.clientY }
+    }
+    window.addEventListener('pointerup', captureDrop, true)
+    return () => window.removeEventListener('pointerup', captureDrop, true)
+  }, [mode])
   const [dragDelta, setDragDelta] = useState<{ dx: number; dy: number } | null>(null)
   const [lassoPoints, setLassoPoints] = useState<Point[]>([])
   const lassoPointsRef = useRef<Point[]>([])  // Ref für seiteneffektfreien Zugriff in PointerUp
@@ -174,9 +184,16 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
     [zoom],
   )
 
-  const handleDragStart = useCallback(() => {
-    saveUndoSnapshot([...selectedIds])
-  }, [selectedIds, saveUndoSnapshot])
+  const handleDragStart = useCallback(({ active }: DragStartEvent) => {
+    dropPointer.current = null
+    const state = useAppStore.getState()
+    const id = String(active.id)
+    const elements = state.getActivePanel()?.elements ?? []
+    const group = state.selectedIds.has(id) ? state.selectedIds : new Set([id])
+    dragTargets.current = elements.filter(el => group.has(el.id) && !el.locked).map(el => el.id)
+    selectElements(dragTargets.current)
+    saveUndoSnapshot(dragTargets.current)
+  }, [selectElements, saveUndoSnapshot])
 
   const handleDragMove = useCallback((event: DragMoveEvent) => {
     setDragDelta({ dx: event.delta.x, dy: event.delta.y })
@@ -185,21 +202,38 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { delta } = event
+      const targets = dragTargets.current
+      const end = dropPointer.current
+      dropPointer.current = null
+      dragTargets.current = []
+      setDragDelta(null)
       const panelId = (event.active.data.current as { panelId: string }).panelId
       const currentPanel = useAppStore.getState().getActivePanel()
-      if (!currentPanel) return
+      if (currentPanel?.id !== panelId) return
       const currentZoom = useAppStore.getState().getZoom()
-      for (const id of useAppStore.getState().selectedIds) {
+      // dnd-kit can omit the activation move on a quick drag. Use the real
+      // release point, then snap relative to the grabbed widget on the canvas.
+      const start = event.activatorEvent
+      const actual = end && start instanceof PointerEvent
+        ? { x: (end.x - start.clientX) / currentZoom, y: (end.y - start.clientY) / currentZoom }
+        : { x: delta.x / currentZoom, y: delta.y / currentZoom }
+      const grabbed = currentPanel.elements.find(el => el.id === String(event.active.id))
+      if (grabbed && snapEnabled && end) {
+        const grid = gridSize / 4
+        actual.x = magneticSnap(grabbed.x + actual.x, grid, Math.min(8, grid / 2)) - grabbed.x
+        actual.y = magneticSnap(grabbed.y + actual.y, grid, Math.min(8, grid / 2)) - grabbed.y
+      }
+      for (const id of targets) {
         const el = currentPanel.elements.find((e) => e.id === id)
         if (!el) continue
         updateElementGeometry(panelId, id, {
-          x: Math.round(el.x + delta.x / currentZoom),
-          y: Math.round(el.y + delta.y / currentZoom),
+          x: Math.round(el.x + actual.x),
+          y: Math.round(el.y + actual.y),
         })
       }
       setDragDelta(null)
     },
-    [updateElementGeometry],
+    [updateElementGeometry, gridSize, snapEnabled],
   )
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -319,7 +353,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
     <div
       ref={outerRef}
       style={{
-        flex: 1, overflow: 'hidden', position: 'relative',
+        flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative',
         // View-Mode: Letterbox-Ränder (anderes Seitenverhältnis als der Canvas) in der
         // Canvas-Farbe — das Panel wirkt randlos. Edit-Mode: dunkler Kontrast, damit die
         // Canvas-Grenze beim Layouten sichtbar bleibt.
@@ -407,8 +441,6 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
           onClose={() => setContextMenu(null)}
         />
       )}
-      {/* Properties-Panel als Overlay im Edit-Mode */}
-      {mode === 'edit' && <PropertiesPanel onSave={onSave} />}
     </div>
   )
 
@@ -418,13 +450,17 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
     <DragDeltaContext.Provider value={dragDelta}>
       <DndContext
         sensors={sensors}
+        autoScroll={false}
         modifiers={snapModifier ? [snapModifier] : []}
         onDragStart={handleDragStart}
         onDragMove={handleDragMove}
         onDragEnd={handleDragEnd}
-        onDragCancel={() => setDragDelta(null)}
+        onDragCancel={() => { dragTargets.current = []; dropPointer.current = null; setDragDelta(null) }}
       >
-        {content}
+        <div style={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0 }}>
+          {content}
+          <PropertiesPanel onSave={onSave} />
+        </div>
       </DndContext>
     </DragDeltaContext.Provider>
   )

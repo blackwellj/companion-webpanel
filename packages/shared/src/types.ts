@@ -294,6 +294,18 @@ export interface VirtualCompanionDeckElement extends BaseElement {
   }
 }
 
+export interface MediaElement extends BaseElement {
+  type: 'media'
+  mediaKind: 'video' | 'chat' | 'web'
+  text: string
+  url: string
+  source: 'embed' | 'direct'
+  autoplay?: boolean
+  muted?: boolean
+  fit?: 'contain' | 'cover'
+  showHeader?: boolean
+}
+
 export type AnyElement =
   | CompanionButtonElement
   | ShapeElement
@@ -301,6 +313,7 @@ export type AnyElement =
   | ModuleActionElement
   | ModuleInputElement
   | NativeChannelStrip
+  | MediaElement
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

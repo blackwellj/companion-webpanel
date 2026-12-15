@@ -17,6 +17,7 @@ import { CanvasSettings } from './CanvasSettings'
 import { CompanionButtonProps } from './CompanionButtonProps'
 import { ShapeProps } from './ShapeProps'
 import { LabelProps } from './LabelProps'
+import { MediaProps } from './MediaProps'
 import { NativeStripProps } from './NativeStripProps'
 import { ModuleInputProps } from './ModuleInputProps'
 import { ModuleActionProps } from './ModuleActionProps'
@@ -220,6 +221,8 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
             </div>
           </>
         )
+      } else if(singleEl.type==='media'){
+        specificContent=<>{specificContent}<MediaProps element={singleEl} panelId={panel!.id}/></>
       } else if(singleEl.type==='nativeChannelStrip'){
         specificContent=<>{specificContent}<NativeStripProps element={singleEl} panelId={panel!.id}/></>
       } else if (singleEl.type === 'moduleInput') {

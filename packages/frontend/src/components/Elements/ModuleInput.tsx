@@ -52,6 +52,6 @@ export function ModuleInput({element,panelId,mode,parentId,slot}:{element:Module
       <input aria-label={element.text} type="text" maxLength={2048} value={String(value)} disabled={!valid||mode==='edit'} onFocus={()=>{editing.current=true}} onBlur={()=>{editing.current=false}} onChange={e=>change(e.target.value)} style={{minWidth:0,flex:1}}/>
       <button disabled={!valid||mode==='edit'} type="submit">Send</button>
     </form>}
-    {(!valid||status&&status!=='Sent'&&status!=='Sending…')&&<small role="status" style={{fontSize:9,overflowWrap:'anywhere'}}>{valid?status:'Configure parameter/range'}</small>
+    {(!valid||status&&status!=='Sent'&&status!=='Sending…')&&<small role="status" style={{fontSize:9,overflowWrap:'anywhere'}}>{valid?status:'Configure parameter/range'}</small>}
   </div>
 }

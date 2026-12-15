@@ -316,6 +316,9 @@
         },
         {
           "$ref": "#/$defs/NativeChannelStrip"
+        },
+        {
+          "$ref": "#/$defs/MediaElement"
         }
       ]
     },
@@ -1256,6 +1259,63 @@
               }
             },
             "showEq": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "MediaElement": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "mediaKind",
+            "text",
+            "url",
+            "source"
+          ],
+          "properties": {
+            "type": {
+              "const": "media"
+            },
+            "mediaKind": {
+              "enum": [
+                "video",
+                "chat",
+                "web"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "source": {
+              "enum": [
+                "embed",
+                "direct"
+              ]
+            },
+            "autoplay": {
+              "type": "boolean"
+            },
+            "muted": {
+              "type": "boolean"
+            },
+            "fit": {
+              "enum": [
+                "contain",
+                "cover"
+              ]
+            },
+            "showHeader": {
               "type": "boolean"
             }
           }

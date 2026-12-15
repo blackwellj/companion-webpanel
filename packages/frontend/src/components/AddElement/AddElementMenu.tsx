@@ -58,6 +58,9 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   const [deckWizardOpen, setDeckWizardOpen] = useState(false)
 
   const MENU_ITEMS = [
+    { type: 'streamVideo' as const, label: 'Stream video', icon: '▶' },
+    { type: 'streamChat' as const, label: 'Stream chat', icon: '▤' },
+    { type: 'webWidget' as const, label: 'Web widget', icon: '▣' },
     { type: 'moduleItem' as const, label: 'Module item', icon: '◇' },
     { type: 'nativeChannelStrip' as const,label:'Native channel strip',icon:'▥' },
     { type: 'moduleFader' as const, label: 'Native fader', icon: '🎚' },
@@ -79,7 +82,11 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     return () => document.removeEventListener('mousedown', handler)
   }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+  const handleSelect = (type: 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+    if(type==='streamVideo'||type==='streamChat'||type==='webWidget') {
+      const mediaKind=type==='streamVideo'?'video':type==='streamChat'?'chat':'web'
+      addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'media-'+Date.now()+'-'+Math.random(),type:'media',mediaKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:mediaKind==='video'?640:340,h:mediaKind==='video'?380:480,z:0,text:mediaKind==='video'?'Stream monitor':mediaKind==='chat'?'Live chat':'Web widget',url:'',source:'embed',autoplay:false,muted:true,fit:'contain',showHeader:true});onClose();return
+    }
     if(type==='nativeChannelStrip'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'strip-'+Date.now()+'-'+Math.random(),type:'nativeChannelStrip',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:180,h:720,z:0,text:'Channel',meterMin:-60,meterMax:0,controls:{}});onClose();return}
     if (type === 'moduleFader' || type === 'moduleText') { setInputKind(type === 'moduleFader' ? 'fader' : 'text'); return }
     if (type === 'moduleItem') { setModuleOpen(true); return }

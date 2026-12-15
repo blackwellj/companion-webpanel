@@ -31,3 +31,15 @@ Add Stream video, Stream chat or Web widget on the same canvas as mixer controls
 ### Cropping embedded pages
 
 Select an embedded media widget and use Crop and zoom in Properties. Top/right/bottom/left are unscaled source CSS pixels; zoom is 25–300%. The iframe viewport expands by the cropped amount, then scales and translates inside the clipped widget. The visible portion stays interactive. Live crop preview uses the actual widget dimensions and does not load external pages until explicitly opened. Reset restores an uncropped 100% view. These settings persist with the panel. Responsive websites may reflow as the viewport changes; this is viewport cropping, not DOM manipulation or bypassing embedding restrictions. Direct video still uses its existing fit controls.
+
+## Channel generation and dynamics
+
+Generate channels from a configured strip using explicit parameter paths and channel placeholders. Each generated strip has a new identity; unselected values are unchanged. Dynamics slots include compressor threshold, ratio, attack, release and makeup, gate threshold, range, attack and release, enable buttons, and eight auxiliary sends. Bind them to supported Companion actions and variable readback. Master/group roles are labels and dedicated native bindings, not a DSP or linked fader engine.
+
+## Production tools and shared readback
+
+Add Page navigation / banks, Connection status or Video multiview from the element menu. Page navigation switches existing panels; use separate panels as mixer banks. Connection status reports existing Companion satellite session state, not individual equipment connectivity. Multiview supports up to 16 sources with configurable tally variable per source. Shared readback batches up to 32 variable requests into a single browser request and deduplicates identical variables; the backend still queries Companion HTTP per unique variable. Widget and surface template files preserve bindings and must be reviewed before use on another host. Import/export is available in Properties.
+
+## Interactive EQ graph
+
+Enable Show interactive EQ graph. Bound gain/frequency pairs appear as draggable points; changes dispatch to the existing native inputs. Q readback influences the estimated curve. The graph assumes peaking biquads at 48 kHz, and is not a measurement or a model of shelf filters, bypass, or equipment-specific processing. Configure EQ readback variables for live state.

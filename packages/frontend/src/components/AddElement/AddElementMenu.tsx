@@ -58,6 +58,9 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   const [deckWizardOpen, setDeckWizardOpen] = useState(false)
 
   const MENU_ITEMS = [
+    {type:'navigation' as const,label:'Page navigation / banks',icon:'▦'},
+    {type:'health' as const,label:'Connection status',icon:'●'},
+    {type:'multiview' as const,label:'Video multiview',icon:'▥'},
     { type: 'streamVideo' as const, label: 'Stream video', icon: '▶' },
     { type: 'streamChat' as const, label: 'Stream chat', icon: '▤' },
     { type: 'webWidget' as const, label: 'Web widget', icon: '▣' },
@@ -82,7 +85,8 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     return () => document.removeEventListener('mousedown', handler)
   }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+  const handleSelect = (type: 'navigation' | 'health' | 'multiview' | 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+    if(type==='navigation'||type==='health'||type==='multiview'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'tool-'+Date.now()+'-'+Math.random(),type:'productionTool',tool:type,text:type==='navigation'?'Pages / banks':type==='health'?'Connections':'Multiview',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:type==='multiview'?640:320,h:type==='multiview'?360:type==='health'?160:70,z:0,feeds:[],columns:2});onClose();return}
     if(type==='streamVideo'||type==='streamChat'||type==='webWidget') {
       const mediaKind=type==='streamVideo'?'video':type==='streamChat'?'chat':'web'
       addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'media-'+Date.now()+'-'+Math.random(),type:'media',mediaKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:mediaKind==='video'?640:340,h:mediaKind==='video'?380:480,z:0,text:mediaKind==='video'?'Stream monitor':mediaKind==='chat'?'Live chat':'Web widget',url:'',source:'embed',autoplay:false,muted:true,fit:'contain',showHeader:true});onClose();return

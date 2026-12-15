@@ -1,5 +1,6 @@
 import { useEffect,useRef,useState } from 'react'
 import { defaultLayerFor,type ModuleInputElement } from '@cwp/shared'
+import {subscribeVariable} from '../../utils/liveVariables'
 import { RotaryKnob } from './RotaryKnob'
 import { LatestValueSender } from '../../utils/latestValueSender'
 export function ModuleInput({element,panelId,mode,parentId,slot}:{element:ModuleInputElement;panelId:string;mode:'view'|'edit';parentId?:string;slot?:string}) {
@@ -24,21 +25,12 @@ export function ModuleInput({element,panelId,mode,parentId,slot}:{element:Module
   },[panelId,element.id,mode,parentId,slot])
   useEffect(()=>{
     if(mode!=='view'||readback==='null')return
-    const b=element.readback!,controller=new AbortController()
-    let timer:ReturnType<typeof setTimeout>
-    async function poll(){
-      try {
-        const res=await fetch('/api/module-value?'+new URLSearchParams({hostId:b.hostId,label:b.label,name:b.name}),{signal:controller.signal})
-        if(!res.ok)throw Error('Readback unavailable')
-        const data=await res.json()
-        if(!controller.signal.aborted&&!editing.current&&!sender.current?.busy&&Date.now()-lastLocal.current>350){
-          const next=element.inputKind==='fader'?(String(data.value).trim()===''?NaN:Number(data.value)):String(data.value)
-          if(element.inputKind==='text'||(Number.isFinite(next)&&Number(next)>=element.min&&Number(next)<=element.max)){current.current=next;setValue(next);setStatus('')}
-        }
-      }catch{if(!controller.signal.aborted&&!sender.current?.busy)setStatus('Readback unavailable')}
-      if(!controller.signal.aborted)timer=setTimeout(poll,500)
-    }
-    void poll();return()=>{controller.abort();clearTimeout(timer)}
+    return subscribeVariable(element.readback!,500,data=>{
+      if(editing.current||sender.current?.busy||Date.now()-lastLocal.current<=350)return
+      if(data===null){setStatus('Readback unavailable');return}
+      const next=element.inputKind==='fader'?(data.trim()===''?NaN:Number(data)):data
+      if(element.inputKind==='text'||(Number.isFinite(next)&&Number(next)>=element.min&&Number(next)<=element.max)){current.current=next;setValue(next);setStatus('')}
+    })
   },[readback,mode,element.inputKind,element.min,element.max])
   function change(v:string|number){lastLocal.current=Date.now();current.current=v;setValue(v)}
   function send(v:string|number){if(mode==='view'&&element.parameter){lastLocal.current=Date.now();sender.current?.push(v)}}

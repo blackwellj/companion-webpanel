@@ -158,15 +158,16 @@ export interface ModuleInputElement extends BaseElement {
   unit?: string
   color?: string
 }
-export const STRIP_SLOTS = ["fader","pan","nameInput","mute","solo","gain","hpfFrequency","eqLowGain","eqLowFrequency","eqLowMidGain","eqLowMidFrequency","eqLowMidQ","eqHighMidGain","eqHighMidFrequency","eqHighMidQ","eqHighGain","eqHighFrequency","hpf","eqEnable"] as const
+export const STRIP_SLOTS = ["fader","pan","nameInput","mute","solo","gain","hpfFrequency","eqLowGain","eqLowFrequency","eqLowMidGain","eqLowMidFrequency","eqLowMidQ","eqHighMidGain","eqHighMidFrequency","eqHighMidQ","eqHighGain","eqHighFrequency","hpf","eqEnable","compressor","gate","compThreshold","compRatio","compAttack","compRelease","compMakeup","gateThreshold","gateAttack","gateRelease","gateRange","aux1","aux2","aux3","aux4","aux5","aux6","aux7","aux8"] as const
 export type StripSlot = typeof STRIP_SLOTS[number]
 export function stripSlotIsButton(slot: StripSlot): boolean {
-  return slot === 'mute' || slot === 'solo' || slot === 'hpf' || slot === 'eqEnable'
+  return slot === 'mute' || slot === 'solo' || slot === 'hpf' || slot === 'eqEnable' || slot === 'compressor' || slot === 'gate'
 }
 export const STRIP_LABELS: Record<StripSlot,string> = {
  fader:'Level',pan:'Pan',nameInput:'Name',mute:'Mute',solo:'Solo',gain:'Gain',hpf:'HPF',hpfFrequency:'HPF Hz',eqEnable:'EQ',
  eqLowGain:'Low gain',eqLowFrequency:'Low Hz',eqLowMidGain:'Low mid gain',eqLowMidFrequency:'Low mid Hz',eqLowMidQ:'Low mid Q',
- eqHighMidGain:'High mid gain',eqHighMidFrequency:'High mid Hz',eqHighMidQ:'High mid Q',eqHighGain:'High gain',eqHighFrequency:'High Hz'
+ eqHighMidGain:'High mid gain',eqHighMidFrequency:'High mid Hz',eqHighMidQ:'High mid Q',eqHighGain:'High gain',eqHighFrequency:'High Hz',
+ compressor:"Compressor",gate:"Gate",compThreshold:"Threshold",compRatio:"Ratio",compAttack:"Attack",compRelease:"Release",compMakeup:"Makeup",gateThreshold:"Threshold",gateAttack:"Attack",gateRelease:"Release",gateRange:"Range",aux1:"Aux 1",aux2:"Aux 2",aux3:"Aux 3",aux4:"Aux 4",aux5:"Aux 5",aux6:"Aux 6",aux7:"Aux 7",aux8:"Aux 8"
 }
 export interface NativeChannelStrip extends BaseElement {
   type: 'nativeChannelStrip'
@@ -177,6 +178,10 @@ export interface NativeChannelStrip extends BaseElement {
   meterMin: number
   meterMax: number
   showEq?: boolean
+  showEqGraph?: boolean
+  showDynamics?: boolean
+  showAux?: boolean
+  stripRole?: 'channel' | 'group' | 'master'
   controls: Partial<Record<StripSlot, ModuleInputElement | ModuleActionElement>>
 }
 export function stripControl(element: NativeChannelStrip, slot: string | null): ModuleInputElement | ModuleActionElement | undefined {
@@ -314,6 +319,15 @@ export interface MediaElement extends BaseElement {
   crop?: MediaCrop
 }
 
+export interface ProductionTool extends BaseElement {
+ type:'productionTool'
+ tool:'navigation'|'health'|'multiview'
+ text:string
+ panelIds?:string[]
+ hostIds?:string[]
+ feeds?:{id:string;label:string;url:string;source:'embed'|'direct';tally?:ModuleVariableBinding}[]
+ columns?:number
+}
 export type AnyElement =
   | CompanionButtonElement
   | ShapeElement
@@ -322,6 +336,7 @@ export type AnyElement =
   | ModuleInputElement
   | NativeChannelStrip
   | MediaElement
+  | ProductionTool
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

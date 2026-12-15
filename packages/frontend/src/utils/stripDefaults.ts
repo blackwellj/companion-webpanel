@@ -8,5 +8,12 @@ export function stripDefaults(slot:StripSlot):Pick<ModuleInputElement,'min'|'max
  if(slot==='hpfFrequency')return {...knob,min:20,max:400,step:1,unit:'Hz',scale:'log'}
  if(slot.endsWith('Frequency'))return {...knob,min:20,max:20000,step:1,unit:'Hz',scale:'log'}
  if(slot.endsWith('Q'))return {...knob,min:.1,max:10,step:.1,unit:'Q',scale:'log'}
+ if(slot==='compThreshold'||slot==='gateThreshold')return {...knob,min:-80,max:0}
+ if(slot==='compRatio')return {...knob,min:1,max:20,step:.1,unit:':1',scale:'log'}
+ if(slot.endsWith('Attack'))return {...knob,min:1,max:200,step:1,unit:'ms',scale:'log'}
+ if(slot.endsWith('Release'))return {...knob,min:10,max:2000,step:1,unit:'ms',scale:'log'}
+ if(slot==='compMakeup')return {...knob,min:0,max:24}
+ if(slot==='gateRange')return {...knob,min:0,max:80}
+ if(slot.startsWith('aux'))return {...knob,min:-60,max:10}
  return {...knob,min:-15,max:15}
 }

@@ -1,0 +1,52 @@
+name: sidekick-production
+services:
+  companion:
+    image: ghcr.io/bitfocus/companion/companion@sha256:ce3de678a3ad21b4d42d64fd02b38555400b3cdc779a6b568393a77baa297557
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"
+      - "${BIND_ADDRESS:-127.0.0.1}:16623:16623"
+    volumes:
+      - companion-data:/companion
+  sidekick:
+    build:
+      context: ../..
+      dockerfile: deploy/production/Dockerfile.sidekick
+    restart: unless-stopped
+    depends_on:
+      - companion
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8080:8080"
+    volumes:
+      - sidekick-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  solidcom:
+    profiles: ["solidcom"]
+    build:
+      context: "${SOLIDCOM_SOURCE:-../../../solidcom-controller}/controller/v1.0.1"
+      dockerfile_inline: |
+        FROM python:3.12-slim
+        RUN apt-get update && apt-get install -y --no-install-recommends libudev1 libusb-1.0-0 && rm -rf /var/lib/apt/lists/*
+        WORKDIR /app
+        COPY requirements.txt .
+        RUN pip install --no-cache-dir -r requirements.txt
+        COPY app.py controller.py transport.py index.html ./
+        RUN mkdir /data
+        WORKDIR /data
+        ENTRYPOINT ["python","/app/app.py","--host","0.0.0.0","--profile","/data/profiles.json"]
+    restart: unless-stopped
+    command: ["--demo"]
+    environment:
+      SOLIDCOM_API_KEY: "${SOLIDCOM_API_KEY:-}"
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8765:8765"
+    volumes:
+      - solidcom-data:/data
+volumes:
+  companion-data:
+  sidekick-data:
+  solidcom-data:

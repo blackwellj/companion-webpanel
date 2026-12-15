@@ -1,0 +1,9 @@
+# Linux only; run with -f compose.yml -f compose.usb.yml --profile solidcom.
+# Supply the matching hidraw path after checking vendor/product and interface.
+services:
+  solidcom:
+    command: []
+    devices:
+      - "${SOLIDCOM_HID_DEVICE:?Set the verified Linux hidraw device}:${SOLIDCOM_HID_DEVICE}"
+    group_add:
+      - "${SOLIDCOM_HID_GID:?Set the numeric group owning the HID node}"

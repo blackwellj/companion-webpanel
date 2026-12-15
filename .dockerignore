@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+**/release
+packages/electron/frontend
+.env
+.env.*
+**/.env
+**/.env.*
+CompanionWebpannelSettings.json
+**/*.log

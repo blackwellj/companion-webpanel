@@ -25,7 +25,7 @@ import { PanelWindow } from './panelWindow'
 import type { AppStatus } from './types'
 
 // App-Name + userData-Pfad explizit setzen — auch bei Portable-Build bleibt %APPDATA%\CompanionWebpanel
-app.setName('CompanionWebpanel')
+app.setName('ProductionPanel')
 app.setPath('userData', path.join(app.getPath('appData'), 'CompanionWebpanel'))
 
 // Verhindert mehrere App-Instanzen
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
       buttons: [t('dialog.quitConfirm'), t('dialog.cancel')],
       defaultId: 0,
       cancelId: 1,
-      title: 'Companion Webpanel',
+      title: 'ProductionPanel',
       message: t('dialog.quitMessage'),
       detail: t('dialog.quitDetail'),
     })

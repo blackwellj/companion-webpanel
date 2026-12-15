@@ -18,8 +18,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Companion Webpanel',
-        short_name: 'CWP',
+        name: 'ProductionPanel',
+        short_name: 'ProductionPanel',
         description: 'Touch panel for Bitfocus Companion',
         theme_color: '#0f141a',
         background_color: '#0f141a',

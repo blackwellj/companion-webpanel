@@ -1,5 +1,5 @@
 appId: com.companionwebpanel.app
-productName: CompanionWebpanel
+productName: ProductionPanel
 copyright: "Copyright © 2026"
 
 # ASAR-Archivierung: alle App-Dateien in einem komprimierten Bundle.
@@ -40,7 +40,7 @@ win:
   icon: packages/electron/assets/icon.ico
 
 portable:
-  artifactName: "CompanionWebpanel-${version}.exe"
+  artifactName: "ProductionPanel-${version}.exe"
 
 # macOS
 mac:
@@ -51,4 +51,4 @@ mac:
   category: public.app-category.utilities
 
 dmg:
-  title: "Companion Webpanel ${version}"
+  title: "ProductionPanel ${version}"

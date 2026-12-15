@@ -31,6 +31,7 @@ Open the address printed by the backend. The desktop wrapper can be built using 
 
 - [Native module controls and production tools](docs/module-actions.md)
 - [Original Webpanel documentation](docs/upstream-readme.md) (historical; upstream downloads and branding do not describe Sidekick releases)
+- [Full development roadmap](docs/roadmap.md)
 - [Development and release policy](docs/development.md)
 
 ## Credits and licence

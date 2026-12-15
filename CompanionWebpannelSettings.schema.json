@@ -313,6 +313,9 @@
         },
         {
           "$ref": "#/$defs/ModuleInputElement"
+        },
+        {
+          "$ref": "#/$defs/NativeChannelStrip"
         }
       ]
     },
@@ -1085,6 +1088,115 @@
             },
             "color": {
               "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "NativeChannelStrip": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text",
+            "meterMin",
+            "meterMax",
+            "controls"
+          ],
+          "properties": {
+            "type": {
+              "const": "nativeChannelStrip"
+            },
+            "text": {
+              "type": "string"
+            },
+            "nameVariable": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "meterLeft": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "meterRight": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "meterMin": {
+              "type": "number"
+            },
+            "meterMax": {
+              "type": "number"
+            },
+            "controls": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "fader": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "pan": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "nameInput": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "mute": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "solo": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                }
+              }
             }
           }
         }

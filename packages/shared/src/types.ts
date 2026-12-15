@@ -155,6 +155,23 @@ export interface ModuleInputElement extends BaseElement {
   orientation?: 'vertical' | 'horizontal'
   color?: string
 }
+export type StripSlot = 'fader' | 'pan' | 'nameInput' | 'mute' | 'solo'
+export interface NativeChannelStrip extends BaseElement {
+  type: 'nativeChannelStrip'
+  text: string
+  nameVariable?: ModuleVariableBinding
+  meterLeft?: ModuleVariableBinding
+  meterRight?: ModuleVariableBinding
+  meterMin: number
+  meterMax: number
+  controls: Partial<Record<StripSlot, ModuleInputElement | ModuleActionElement>>
+}
+export function stripControl(element: NativeChannelStrip, slot: string | null): ModuleInputElement | ModuleActionElement | undefined {
+  if (slot !== 'fader' && slot !== 'pan' && slot !== 'nameInput' && slot !== 'mute' && slot !== 'solo') return undefined
+  const child = element.controls[slot]
+  if (!child || child.type !== (slot === 'mute' || slot === 'solo' ? 'moduleAction' : 'moduleInput')) return undefined
+  return child
+}
 export interface ModuleVariableBinding {
   hostId: string
   label: string
@@ -270,6 +287,7 @@ export type AnyElement =
   | LabelElement
   | ModuleActionElement
   | ModuleInputElement
+  | NativeChannelStrip
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

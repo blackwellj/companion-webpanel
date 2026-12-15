@@ -59,6 +59,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
 
   const MENU_ITEMS = [
     { type: 'moduleItem' as const, label: 'Module item', icon: '◇' },
+    { type: 'nativeChannelStrip' as const,label:'Native channel strip',icon:'▥' },
     { type: 'moduleFader' as const, label: 'Native fader', icon: '🎚' },
     { type: 'moduleText' as const, label: 'Text input', icon: '▤' },
     { type: 'companionButton' as const,       label: t('addElement.companionButton'), icon: '⊞' },
@@ -78,7 +79,8 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     return () => document.removeEventListener('mousedown', handler)
   }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+  const handleSelect = (type: 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+    if(type==='nativeChannelStrip'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'strip-'+Date.now()+'-'+Math.random(),type:'nativeChannelStrip',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:160,h:480,z:0,text:'Channel',meterMin:-60,meterMax:0,controls:{}});onClose();return}
     if (type === 'moduleFader' || type === 'moduleText') { setInputKind(type === 'moduleFader' ? 'fader' : 'text'); return }
     if (type === 'moduleItem') { setModuleOpen(true); return }
     if (type === 'companionButton') {

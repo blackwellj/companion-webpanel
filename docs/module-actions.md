@@ -15,3 +15,7 @@ Select an action button in edit mode, add feedback, choose a boolean module feed
 ## Native inputs
 
 Add Native fader or Text input, choose the action and select the value parameter in Properties. Set the range and optional variable readback. Save before operating. Fader dispatch occurs continuously while moving, coalescing intermediate values at up to 20 Hz per control; text dispatch occurs on Enter or Send. The backend uses one disabled trigger and a dedicated custom variable per binding, with a Companion expression as the dynamic parameter. Only expression-capable actions are suitable. Managed inputs can be deleted manually in Companion when no longer referenced. Actual dispatch speed depends on Companion round-trip latency. Automatic garbage collection remains separate work.
+
+## Native channel strips
+
+Add Native channel strip; configure the fader, pan, mute, solo, optional editable name and mono/stereo meter variables in Properties. Each slot has its own saved binding; duplicated strips have independent input identities. Numeric meters expect dB values and poll at up to 10 Hz. Configure each duplicated channel manually. Text passed to actions follows Companion's own parsing rules (some actions expand variable syntax). This is not a calibrated or hardware-tested mixer.

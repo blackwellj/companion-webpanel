@@ -32,6 +32,7 @@ import { readModuleCatalog, readModuleValue } from './moduleCatalog'
 import { companionRpc, runModuleAction } from './moduleActions'
 import { dispatchInput, inputValue } from './moduleInputs'
 import { FeedbackReader } from './moduleFeedback'
+import { stripControl } from '@cwp/shared'
 import { getLanAddresses } from './netInfo'
 
 export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
@@ -232,7 +233,8 @@ export class ClientServer {
         }
         if (req.headers['sec-fetch-site'] === 'cross-site') { res.writeHead(403); res.end(); return }
         const url = new URL(req.url!, 'http://localhost')
-        const element = this.settings.panels.find(p => p.id === url.searchParams.get('panelId'))?.elements.find(e => e.id === url.searchParams.get('elementId'))
+        const parent = this.settings.panels.find(p => p.id === url.searchParams.get('panelId'))?.elements.find(e => e.id === url.searchParams.get('elementId'))
+        const element = parent?.type === 'nativeChannelStrip' ? stripControl(parent,url.searchParams.get('slot')) : parent
         if (element?.type !== 'moduleAction' || !element.feedback) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the feedback binding first' })); return }
         const host = this.settings.hosts.find(h => h.id === element.feedback!.hostId)
         if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Feedback host missing' })); return }
@@ -258,19 +260,20 @@ export class ClientServer {
         })
         req.on('end', () => {
           if (aborted) return
-          let panelId: unknown, elementId: unknown, value: unknown
-          try { ({ panelId, elementId, value } = JSON.parse(body)) } catch { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid request' })); return }
-          const element = this.settings.panels.find(p => p.id === panelId)?.elements.find(e => e.id === elementId)
+          let panelId: unknown, elementId: unknown, value: unknown, slot: unknown
+          try { ({ panelId, elementId, value, slot } = JSON.parse(body)) } catch { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid request' })); return }
+          const parent = this.settings.panels.find(p => p.id === panelId)?.elements.find(e => e.id === elementId)
+          const element = parent?.type === 'nativeChannelStrip' ? stripControl(parent,typeof slot==='string'?slot:null) : parent
           if (!element || (req.url === '/api/module-input' ? element.type !== 'moduleInput' : element.type !== 'moduleAction')) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the panel before running actions' })); return }
           if (element.type !== 'moduleAction' && element.type !== 'moduleInput') { res.writeHead(400); res.end(); return }
           if (element.type === 'moduleInput') { try { inputValue(element,value) } catch { res.writeHead(400); res.end(JSON.stringify({error:'Invalid input value'})); return } }
           const host = this.settings.hosts.find(h => h.id === element.action.hostId)
           if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Companion host missing' })); return }
-          const key = host.host + ':' + (host.httpPort ?? 8000) + (element.type === 'moduleInput' ? ':input:' + JSON.stringify([panelId,elementId]) : ':action')
+          const key = host.host + ':' + (host.httpPort ?? 8000) + (element.type === 'moduleInput' ? ':input:' + JSON.stringify([panelId,elementId,slot??null]) : ':action')
           if (this.actionHosts.has(key)) { res.writeHead(409); res.end(JSON.stringify({ error: 'Another action is being dispatched' })); return }
           this.actionHosts.add(key)
           const rpc = companionRpc(host.host, host.httpPort ?? 8000)
-          void (element.type === 'moduleInput' ? dispatchInput(rpc,element,JSON.stringify([panelId,elementId]),value) : runModuleAction(rpc, element.action))
+          void (element.type === 'moduleInput' ? dispatchInput(rpc,element,JSON.stringify([panelId,elementId,slot??null]),value) : runModuleAction(rpc, element.action))
             .then(() => { res.writeHead(202); res.end(JSON.stringify({ accepted: true })) })
             .catch(error => { console.error('[ModuleAction]', error); res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Action unavailable' })) })
             .finally(() => this.actionHosts.delete(key))

@@ -310,6 +310,9 @@
         },
         {
           "$ref": "#/$defs/ModuleActionElement"
+        },
+        {
+          "$ref": "#/$defs/ModuleInputElement"
         }
       ]
     },
@@ -960,6 +963,127 @@
               }
             },
             "activeColor": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "ModuleInputElement": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "inputKind",
+            "text",
+            "action",
+            "parameter",
+            "min",
+            "max",
+            "step"
+          ],
+          "properties": {
+            "type": {
+              "const": "moduleInput"
+            },
+            "inputKind": {
+              "enum": [
+                "fader",
+                "text"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "action": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "connectionId",
+                "definitionId",
+                "options"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "connectionId": {
+                  "type": "string"
+                },
+                "definitionId": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "parameter": {
+              "type": "string"
+            },
+            "readback": {
+              "type": "object",
+              "required": [
+                "hostId",
+                "label",
+                "name"
+              ],
+              "properties": {
+                "hostId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "orientation": {
+              "enum": [
+                "vertical",
+                "horizontal"
+              ]
+            },
+            "color": {
               "type": "string"
             }
           }

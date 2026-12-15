@@ -53,11 +53,14 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   const menuRef = useRef<HTMLDivElement>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [moduleOpen, setModuleOpen] = useState(false)
+  const [inputKind,setInputKind] = useState<'fader'|'text'|null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
   const [deckWizardOpen, setDeckWizardOpen] = useState(false)
 
   const MENU_ITEMS = [
     { type: 'moduleItem' as const, label: 'Module item', icon: '◇' },
+    { type: 'moduleFader' as const, label: 'Native fader', icon: '🎚' },
+    { type: 'moduleText' as const, label: 'Text input', icon: '▤' },
     { type: 'companionButton' as const,       label: t('addElement.companionButton'), icon: '⊞' },
     { type: 'virtualCompanionDeck' as const,  label: t('addElement.virtualDeck'),     icon: '\u25a6' },
     { type: 'channelStrip' as const,          label: t('addElement.channelStrip'),    icon: '🎚' },
@@ -67,15 +70,16 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
 
   // Schließen bei Klick außerhalb (nur wenn Picker/Wizard nicht offen)
   useEffect(() => {
-    if (moduleOpen || pickerOpen || wizardOpen || deckWizardOpen) return
+    if (inputKind || moduleOpen || pickerOpen || wizardOpen || deckWizardOpen) return
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
-  }, [moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
+  }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+  const handleSelect = (type: 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+    if (type === 'moduleFader' || type === 'moduleText') { setInputKind(type === 'moduleFader' ? 'fader' : 'text'); return }
     if (type === 'moduleItem') { setModuleOpen(true); return }
     if (type === 'companionButton') {
       setPickerOpen(true)
@@ -156,6 +160,12 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
         </div>
       </div>
 
+      {inputKind && <ModuleItemPicker actionOnly onClose={onClose} onConfirm={()=>{}} onAction={(action,text)=>{
+        const keys=Object.keys(action.options).filter(k=>typeof action.options[k]===(inputKind==='fader'?'number':'string'))
+        const id=globalThis.crypto?.randomUUID?.() ?? 'input-'+Date.now()+'-'+Math.random().toString(36).slice(2)
+        addElement(panelId,{id,type:'moduleInput',inputKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:inputKind==='fader'?100:260,h:inputKind==='fader'?240:90,z:0,text,action,parameter:keys[0]??'',min:0,max:100,step:1,orientation:'vertical'})
+        onClose()
+      }} />}
       {moduleOpen && <ModuleItemPicker onClose={onClose} onConfirm={(variable, text) => {
         const id = globalThis.crypto?.randomUUID?.() ?? 'module-' + Date.now() + '-' + Math.random().toString(36).slice(2)
         addElement(panelId, { id, type: 'label', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 200, h: 40, z: 0, text, variable, style: {} })

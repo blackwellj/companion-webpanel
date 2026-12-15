@@ -11,3 +11,7 @@ To change a binding, select the widget in edit mode and choose **Change action o
 ## Boolean feedback
 
 Select an action button in edit mode, add feedback, choose a boolean module feedback and configure its parameters and active colour. Save and enter view mode. WebPanel provisions a managed expression variable in Companion and reads it every 500 ms; equivalent bindings reuse the same variable. Unavailable feedback is explicitly indicated and never treated as active. Advanced style/value feedback is not yet supported. Managed expression variables are visible in Companion and unused ones may be deleted manually. Do not edit them.
+
+## Native inputs
+
+Add Native fader or Text input, choose the action and select the value parameter in Properties. Set the range and optional variable readback. Save before operating. Fader dispatch occurs on release or keyboard adjustment; text dispatch occurs on Enter or Send. The backend uses one disabled trigger and a dedicated custom variable per binding, with a Companion expression as the dynamic parameter. Only expression-capable actions are suitable. Managed inputs can be deleted manually in Companion when no longer referenced. Continuous streaming and automatic garbage collection remain separate work.

@@ -142,6 +142,19 @@ export interface ModuleActionElement extends BaseElement {
   activeColor?: string
 }
 
+export interface ModuleInputElement extends BaseElement {
+  type: 'moduleInput'
+  inputKind: 'fader' | 'text'
+  text: string
+  action: ModuleActionBinding
+  parameter: string
+  readback?: ModuleVariableBinding
+  min: number
+  max: number
+  step: number
+  orientation?: 'vertical' | 'horizontal'
+  color?: string
+}
 export interface ModuleVariableBinding {
   hostId: string
   label: string
@@ -256,6 +269,7 @@ export type AnyElement =
   | ShapeElement
   | LabelElement
   | ModuleActionElement
+  | ModuleInputElement
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

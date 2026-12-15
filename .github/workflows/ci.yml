@@ -37,6 +37,24 @@ jobs:
         run: npm run test --workspace=@cwp/backend -- src/server/moduleActions.integration.test.ts
         env:
           COMPANION_INTEGRATION_PORT: '18089'
+      - name: Sidekick simulated production desk integration
+        env:
+          DEMO_COMPANION_PORT: '18089'
+          SIDEKICK_DISPOSABLE_DEMO: '1'
+          DEMO_SIDEKICK_URL: 'http://127.0.0.1:18090'
+          CLIENT_WS_PORT: '18090'
+          SERVE_FRONTEND: '1'
+        run: |
+          export SETTINGS_PATH="$RUNNER_TEMP/sidekick-demo.json"
+          node scripts/demo-panel.cjs "$SETTINGS_PATH"
+          node packages/backend/dist/standalone.js > "$RUNNER_TEMP/sidekick-demo.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/sidekick-demo.log"' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18090/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/demo-integration.cjs
       - name: Companion logs on failure
         if: failure()
         run: docker logs companion-integration || true

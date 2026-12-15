@@ -24,7 +24,7 @@ import { useAppStore, selectZoom, selectAutoZoom } from '../../store/useAppStore
 import { computeFitZoom, MANUAL_ZOOM_MIN, MANUAL_ZOOM_MAX } from '../../utils/deviceView'
 import { getTextureCss, getTextureBackgroundSize } from '../../utils/textures'
 import { DragDeltaContext } from '../../context/DragDeltaContext'
-import { createMagneticSnapModifier, magneticSnap } from '../../canvas/snapModifier'
+import { createGridSnapModifier, snapWidgetDelta } from '../../canvas/snapModifier'
 import { CompanionButtonElement } from '../Elements/CompanionButtonElement'
 import { ShapeElement } from '../Elements/ShapeElement'
 import { LabelElement } from '../Elements/LabelElement'
@@ -93,8 +93,8 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   const snapEnabled = panel?.grid?.snap ?? true
 
   const snapModifier = useMemo(
-    () => (snapEnabled ? createMagneticSnapModifier(gridSize / 4) : undefined),
-    [snapEnabled, gridSize],
+    () => (snapEnabled ? createGridSnapModifier(gridSize, zoom) : undefined),
+    [snapEnabled, gridSize, zoom],
   )
 
   const sensors = useSensors(
@@ -214,15 +214,11 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
       // dnd-kit can omit the activation move on a quick drag. Use the real
       // release point, then snap relative to the grabbed widget on the canvas.
       const start = event.activatorEvent
-      const actual = end && start instanceof PointerEvent
+      let actual = end && start instanceof PointerEvent
         ? { x: (end.x - start.clientX) / currentZoom, y: (end.y - start.clientY) / currentZoom }
         : { x: delta.x / currentZoom, y: delta.y / currentZoom }
       const grabbed = currentPanel.elements.find(el => el.id === String(event.active.id))
-      if (grabbed && snapEnabled && end) {
-        const grid = gridSize / 4
-        actual.x = magneticSnap(grabbed.x + actual.x, grid, Math.min(8, grid / 2)) - grabbed.x
-        actual.y = magneticSnap(grabbed.y + actual.y, grid, Math.min(8, grid / 2)) - grabbed.y
-      }
+      if (grabbed && snapEnabled) actual = snapWidgetDelta(grabbed, actual, gridSize)
       for (const id of targets) {
         const el = currentPanel.elements.find((e) => e.id === id)
         if (!el) continue

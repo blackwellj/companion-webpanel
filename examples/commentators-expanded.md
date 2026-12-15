@@ -12,7 +12,7 @@ The panel mirrors the six buttons at the top left of the Companion **Commentator
    ```
 
    If the profile has multiple hosts, you can add the Sidekick host ID after `AudioMixer` and optionally the Companion page name after that. Verify the actual channel/bus patch before enabling the panel on a real desk. Close Sidekick and back up its settings before installing the generated settings file.
-3. Set the public Venue.fan event link in Sidekick or in Companion’s `commentators_event_url`. Do not use ticket or login URLs. The programme preview depends on the event allowing embedding. Use the event’s own chat, or configure a separate authorised chat embed in the chat widget; a standalone chat embed is not assumed.
+3. Set the public Venue.fan event link in Sidekick or in Companion’s `commentators_event_url`. Do not use ticket or login URLs. The programme preview depends on the event allowing embedding. The comments widget shows the public event page when no separate authorised chat source is set. Use Open in browser if chat requires sign-in or the page cannot be embedded.
 
 ## Test without a mixer
 

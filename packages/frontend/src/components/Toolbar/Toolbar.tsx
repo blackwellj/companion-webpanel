@@ -17,7 +17,6 @@ import { useAppStore, selectDirty, selectZoom, selectAutoZoom } from '../../stor
 import { hasFixedCanvas } from '../../utils/deviceView'
 import { AddElementMenu } from '../AddElement/AddElementMenu'
 import { ZoomControl } from './ZoomControl'
-import { LanguageSwitcher } from './LanguageSwitcher'
 
 interface ToolbarProps {
   mode: 'view' | 'edit'
@@ -610,14 +609,6 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
           <span className="material-icons" style={{ fontSize: 16 }}>warning</span>
           {t('status.capsDisabled')}
         </div>
-      )}
-
-      {/* Sprache ist eine Einrichtungs-Einstellung → nur im Edit-Mode */}
-      {mode === 'edit' && (
-        <>
-          <LanguageSwitcher />
-          <div style={dividerStyle} />
-        </>
       )}
 
       {/* Help */}

@@ -423,13 +423,6 @@
     <img class="titlebar-icon" src="../assets/icon-256.png" alt="" />
     <span class="titlebar-title">Sidekick</span>
     <!-- Sprach-Umschalter: zeigt die aktive Sprache, Klick wechselt zur nächsten -->
-    <button class="lang-btn" id="btnLanguage">
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-        <circle cx="6" cy="6" r="4.8" stroke="#8896aa" stroke-width="1.1"/>
-        <path d="M1.2 6h9.6M6 1.2c1.6 1.4 1.6 8.2 0 9.6M6 1.2c-1.6 1.4-1.6 8.2 0 9.6" stroke="#8896aa" stroke-width="1.1" stroke-linecap="round"/>
-      </svg>
-      <span id="btnLanguageLabel">EN</span>
-    </button>
     <div class="titlebar-meta">
       <span class="titlebar-version" id="version"></span>
       <!-- Lädt help-me-KI-by_alex.md herunter (Save-Dialog im Main-Prozess) -->
@@ -563,7 +556,6 @@
       document.getElementById('lanCopied').textContent = s.copied
       document.getElementById('btnDeviceLinksLabel').textContent = s.deviceLinks
       document.getElementById('btnDeviceLinks').title = s.deviceLinksDesc
-      document.getElementById('btnLanguage').title = s.switchLanguage
       document.getElementById('portInput').title = s.portTitle
       window._i18n = s
       // Status-abhängige Texte (keine Hosts, Config fehlt, keine Netzwerk-Adresse) neu zeichnen
@@ -575,27 +567,12 @@
     // ─── Sprache ─────────────────────────────────────────────────────────────
 
     // Reihenfolge, in der der Sprach-Button durchschaltet
-    const LANGUAGES = ['en', 'de']
-    let currentLang = 'en'
-
-    function showLanguage(lang) {
-      currentLang = LANGUAGES.includes(lang) ? lang : 'en'
-      document.getElementById('btnLanguageLabel').textContent = currentLang.toUpperCase()
-      document.documentElement.lang = currentLang
-    }
-
-    document.getElementById('btnLanguage').addEventListener('click', async () => {
-      const next = LANGUAGES[(LANGUAGES.indexOf(currentLang) + 1) % LANGUAGES.length]
-      // Main-Prozess merkt die Wahl (meta.json) und baut das Tray-Menü neu
-      showLanguage(await api.setLanguage(next))
-      applyI18n(await api.getI18nStrings())
-    })
 
     // ─── Status rendern ──────────────────────────────────────────────────────
 
     function renderStatus(status) {
       window._status = status
-      if (status.language) showLanguage(status.language)
+      if (status.language) document.documentElement.lang = status.language
 
       // Netzwerk-Adresse: erste LAN-Adresse anzeigen, alle weiteren im Tooltip
       const lanEl = document.getElementById('lanUrl')

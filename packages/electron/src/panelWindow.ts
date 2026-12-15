@@ -4,7 +4,8 @@
  * Öffnet das Webpanel als natives Electron-Fenster ohne Browser-Chrome.
  * Verwaltet eine einzelne BrowserWindow-Instanz — bereits offen: fokussieren statt neu.
  */
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, shell } from 'electron'
+import { safeExternalLink } from './externalLink'
 import * as path from 'path'
 
 export class PanelWindow {
@@ -41,6 +42,11 @@ export class PanelWindow {
       },
     })
 
+    this.win.webContents.setWindowOpenHandler(({ url }) => {
+      const destination = safeExternalLink(url)
+      if (destination) void shell.openExternal(destination).catch(err => console.error('[PanelWindow] External link:', err.message))
+      return { action: 'deny' }
+    })
     this.win.setMenuBarVisibility(false)
     this.win.loadURL(url).catch((err) => {
       console.error('[PanelWindow] loadURL fehlgeschlagen:', err)

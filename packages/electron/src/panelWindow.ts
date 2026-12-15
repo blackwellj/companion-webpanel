@@ -57,6 +57,8 @@ export class PanelWindow {
     })
   }
 
+  isOpen(): boolean { return this.win !== null && !this.win.isDestroyed() }
+
   /** Zerstört das Fenster (nur beim echten App-Quit). */
   destroy(): void {
     if (this.win && !this.win.isDestroyed()) {

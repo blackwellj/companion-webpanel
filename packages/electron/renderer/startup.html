@@ -99,6 +99,8 @@
     .help-download-btn:hover path { stroke: #4a9eff; }
 
     .content {
+      min-height: 0;
+      overflow-y: auto;
       flex: 1;
       padding: 20px 20px 16px;
       display: flex;
@@ -362,6 +364,7 @@
 
     /* Buttons */
     .actions {
+      flex-shrink: 0;
       display: flex;
       gap: 8px;
       margin-top: auto;
@@ -506,7 +509,8 @@
     <hr class="separator" />
 
     <!-- Fehler-Banner (nur sichtbar wenn kein Port gefunden) -->
-    <div class="error-banner" id="errorBanner"></div>
+    <div class="error-banner" id="errorBanner" role="status"></div>
+    <div class="error-banner" id="startupActionError" role="alert"></div>
 
     <!-- Host-Status -->
     <div class="hosts" id="hosts">
@@ -591,7 +595,10 @@
 
       // Fehler-Banner (port === 0 = kein Port gefunden)
       const errorBanner = document.getElementById('errorBanner')
-      errorBanner.style.display = status.port === 0 ? 'block' : 'none'
+      errorBanner.textContent = status.configError || status.portError || (window._i18n?.noPortAvailable ?? 'No port available.')
+      errorBanner.style.display = (status.configError || status.portError || (!status.configMissing && status.port === 0)) ? 'block' : 'none'
+      for (const id of ['btnOpenApp', 'btnOpen', 'btnDeviceLinks']) document.getElementById(id).disabled = !status.port
+      document.getElementById('btnApplyPort').disabled = !!status.configMissing
 
       // Config-Missing: Dateiname rot einfärben
       const prefFileEl = document.getElementById('prefFileName')
@@ -601,7 +608,7 @@
       const hostsEl = document.getElementById('hosts')
 
       if (status.configMissing) {
-        const msg = window._i18n?.configMissing ?? '⚠ Config file not found.\nChoose a file (⋯) or create a new one.'
+        const msg = status.configError ? 'Select a known-good settings file (⋯), or create a new file to recover.' : window._i18n?.configMissing ?? '⚠ Config file not found.\nChoose a file (⋯) or create a new one.'
         hostsEl.innerHTML = `<div class="config-missing-hint">${esc(msg)}</div>`
         return
       }
@@ -635,10 +642,15 @@
 
     const portInput = document.getElementById('portInput')
 
-    function applyPort() {
-      const port = parseInt(portInput.value, 10)
-      if (isNaN(port) || port < 1024 || port > 65535) return
-      api.changePort(port)
+    async function applyPort() {
+      const banner = document.getElementById('startupActionError')
+      const port = Number(portInput.value)
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        banner.textContent = 'Choose a port from 1024 to 65535.'; banner.style.display = 'block'; return
+      }
+      banner.style.display = 'none'
+      try { await api.changePort(port) }
+      catch (error) { banner.textContent = error.message.replace(/^.*?Error: /, ''); banner.style.display = 'block' }
     }
 
     portInput.addEventListener('keydown', (e) => {
@@ -657,14 +669,14 @@
     })
 
     document.getElementById('btnNewConfig').addEventListener('click', async () => {
-      await api.newSettingsFile()
+      try { await api.newSettingsFile() } catch (error) { const banner = document.getElementById('startupActionError'); banner.textContent = error.message.replace(/^.*?Error: /, ''); banner.style.display = 'block' }
       // newSettingsFile löst app.relaunch() aus wenn Datei gewählt — kein weiterer Code nötig
     })
 
     document.getElementById('btnLoadPref').addEventListener('click', async () => {
       const chosen = await api.chooseSettingsPath()
       if (!chosen) return
-      await api.applySettingsPath(chosen)
+      try { await api.applySettingsPath(chosen) } catch (error) { const banner = document.getElementById('startupActionError'); banner.textContent = error.message.replace(/^.*?Error: /, ''); banner.style.display = 'block' }
       // applySettingsPath löst app.relaunch() aus — kein weiterer Code nötig
     })
 

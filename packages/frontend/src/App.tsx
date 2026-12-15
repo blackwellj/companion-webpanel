@@ -76,7 +76,7 @@ export function App() {
 
       const store = useAppStore.getState()
       // Show-Lock: sämtliche Shortcuts gesperrt (Schutz vor Fehleingaben im Live-Betrieb)
-      if (store.locked) return
+      if (store.locked || store.accessRole === 'operator') return
       const inEdit = store.mode === 'edit'
 
       // Ctrl-Shortcuts (auf dem Mac: Cmd)
@@ -146,7 +146,7 @@ export function App() {
             store.saveUndoSnapshot([...store.selectedIds])
             for (const id of store.selectedIds) {
               const el = panel.elements.find((x) => x.id === id)
-              if (el) store.updateElementGeometry(panel.id, id, { x: el.x + dx, y: el.y + dy })
+              if (el && !el.locked) store.updateElementGeometry(panel.id, id, { x: el.x + dx, y: el.y + dy })
             }
             return
           }

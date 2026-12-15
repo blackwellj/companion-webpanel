@@ -29,6 +29,20 @@ SERVE_FRONTEND=1 npm start
 
 Open http://localhost:8080/ in a browser. On Windows PowerShell, use `Copy-Item CompanionWebpannelSettings.example.json CompanionWebpannelSettings.json` and `$env:SERVE_FRONTEND='1'; npm start` instead of the equivalent shell commands above. Do not overwrite an existing settings file. The desktop wrapper can be built using `npm run build:electron`; platform installers are not yet published as Sidekick releases.
 
+### Tablet or network access
+
+By default Sidekick listens only on this computer. For a tablet on an **isolated, trusted show network**, set `SIDEKICK_BIND_ADDRESS=0.0.0.0` in the environment that launches Sidekick and restart it. On Windows, for example, set `$env:SIDEKICK_BIND_ADDRESS='0.0.0.0'` in PowerShell before launching the desktop executable from that same window. Restrict inbound access to the operator network in the host firewall. The Device Links dialog can then show network addresses; on a PC with several interfaces, use the address belonging to the show network.
+
+Do not expose Sidekick directly to the internet or a guest network. Anyone who can connect to an enabled LAN listener can operate controls and change settings. Kiosk/show lock is a UI convenience, not a permission boundary. For remote use, prefer the default loopback listener behind an authenticated HTTPS proxy or a private VPN with access rules. Set `SIDEKICK_PUBLIC_ORIGIN` to the exact browser origin (scheme, hostname and port, e.g. `https://sidekick.example.com`) when using a proxy in front of the loopback listener. Configure the proxy to preserve the original `Host` and pass WebSocket upgrades on `/ws`, as well as HTTP routes. Configure authentication at the proxy, not by publishing the backend port.
+
+### Optional operator and editor access
+
+On a standalone Sidekick host, an **authenticated reverse proxy on the same machine** can assign operator or editor access. Keep Sidekick bound to a literal loopback address such as `127.0.0.1`, set `SIDEKICK_PUBLIC_ORIGIN` to the exact HTTPS address users open, and set `SIDEKICK_PROXY_KEY` to a random secret shared only with the proxy (for example, 32 random bytes encoded as 64 hex characters). Store it in protected service configuration, not in a repository, a URL, logs, or browser code.
+
+Authenticate every request and WebSocket handshake at the proxy. Strip any client-supplied `X-Sidekick-Proxy-Key` and `X-Sidekick-Role`, then inject the shared key and a fixed `operator` or `editor` role from verified user or group membership. Preserve the original `Host` and pass upgrades on `/ws`. Missing or invalid role assertions are denied, including direct localhost requests. This mode is not for the desktop launcher's direct connection or the Docker examples as written. Keep the backend port private and configure the proxy to close existing WebSocket connections when access must be revoked. The operator role can run saved controls and read their bound feedback, but cannot change panels, discover hosts, or operate unsaved Companion button mappings. Treat URLs and data intentionally displayed on a panel as visible to its operators.
+
+Operators are intended to run configured controls without editing the show. Editors have full access. This is not per-control or per-panel permissions; do not put sensitive settings or credentials into an operator-accessible Sidekick configuration. Without `SIDEKICK_PROXY_KEY`, Sidekick trusts admitted clients as editors; LAN binding still requires an isolated, trusted network.
+
 ## Documentation
 
 - [Production control PC: native Linux installation and operations manual](docs/production-control-pc.md)

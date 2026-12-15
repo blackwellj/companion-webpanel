@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clampMin, applyResizeDelta, rectsOverlap, pointInPolygon, lassoHitsElement } from './geometry'
+import { clampMin, applyResizeDelta, dynamicCanvasSize, snapResizeGeo, rectsOverlap, pointInPolygon, lassoHitsElement } from './geometry'
 
 describe('clampMin', () => {
   it('gibt Wert zurück wenn über Minimum', () => {
@@ -102,5 +102,26 @@ describe('lassoHitsElement', () => {
       { x: 60, y: 60 }, { x: 40, y: 60 },
     ]
     expect(lassoHitsElement(smallLasso, { x: 0, y: 0, w: 200, h: 200 })).toBe(false)
+  })
+})
+
+describe('canvas viewport and resize snap', () => {
+  it('reserves the viewport when zoomed out and extends to a distant widget', () => {
+    expect(dynamicCanvasSize({ width: 600, height: 500 }, 0.5, [])).toEqual({ x: 0, y: 0, width: 1200, height: 1000 })
+    expect(dynamicCanvasSize({ width: 600, height: 500 }, 0.5, [
+      { x: 1500, y: 1400, w: 300, h: 100 },
+    ])).toEqual({ x: 0, y: 0, width: 1800, height: 1500 })
+    expect(dynamicCanvasSize({ width: 100, height: 100 }, 1, [
+      { x: -200, y: -50, w: 72, h: 40 },
+    ])).toEqual({ x: -200, y: -50, width: 200, height: 100 })
+  })
+
+  it('snaps the dragged edges to the major grid without moving the anchor at minimum size', () => {
+    expect(snapResizeGeo({ x: 86, y: 121, w: 174, h: 111 }, 'tl', 40, 8))
+      .toEqual({ x: 80, y: 120, w: 180, h: 112 })
+    expect(snapResizeGeo({ x: 80, y: 120, w: 72, h: 72 }, 'tl', 40, 72))
+      .toEqual({ x: 80, y: 120, w: 72, h: 72 })
+    expect(snapResizeGeo({ x: 113, y: 115, w: 72, h: 72 }, 'tl', 40, 72))
+      .toEqual({ x: 113, y: 115, w: 72, h: 72 })
   })
 })

@@ -26,7 +26,7 @@ beforeEach(() => {
   // Geräte-lokalen Zustand zurücksetzen — sonst wandern Zoom-Prefs/Lock zwischen Tests
   localStorage.clear()
   window.history.replaceState(null, '', '/')
-  useAppStore.setState({ viewPrefs: {}, locked: false, kiosk: false, mode: 'view' })
+  useAppStore.setState({ viewPrefs: {}, locked: false, kiosk: false, mode: "view", _undoStack: [], _redoStack: [], copiedStyle: null })
   useAppStore.getState().setSettings(makeSettings())
   useAppStore.getState().clearSelection()
 })
@@ -87,6 +87,45 @@ describe('undo/redo', () => {
     useAppStore.getState().redo()
     const el = useAppStore.getState().settings!.panels[0].elements.find(e => e.id === 'e1')!
     expect(el.x).toBe(999)
+  })
+})
+
+describe('protected geometry and layout history', () => {
+  it('protects a locked item through direct geometry, property edits, layers, paste, duplication and mixed deletion', () => {
+    const store = useAppStore.getState()
+    store.copyElementStyle('panel-1', 'e1')
+    store.updateElement('panel-1', 'e1', { locked: true })
+    store.updateElementGeometry('panel-1', 'e1', { x: 990 })
+    store.updateElement('panel-1', 'e1', { x: 991 })
+    store.moveToLayer('panel-1', ['e1'], 3)
+    store.pasteElementStyle('panel-1', ['e1'])
+    store.duplicateElements('panel-1', ['e1'])
+    store.deleteElements('panel-1', ['e1', 'e2'])
+    const get = () => useAppStore.getState().getActivePanel()!.elements
+    expect(get().map(el => el.id)).toEqual(['e1', 'e3'])
+    expect(get()[0]).toMatchObject({ x: 10, locked: true })
+    expect(get()[0].layer).toBeUndefined()
+    store.updateElement('panel-1', 'e1', { locked: false })
+    store.updateElementGeometry('panel-1', 'e1', { x: 40 })
+    expect(get()[0]).toMatchObject({ x: 40, locked: false })
+  })
+
+  it('undoes and redoes separate geometry gestures in order, skipping empty snapshots', () => {
+    const store = useAppStore.getState()
+    const get = () => useAppStore.getState().getActivePanel()!.elements[0]
+    store.saveUndoSnapshot(['e1'])
+    store.updateElementGeometry('panel-1', 'e1', { x: 120 })
+    store.saveUndoSnapshot(['e1'])
+    store.updateElementGeometry('panel-1', 'e1', { w: 160 })
+    store.saveUndoSnapshot([])
+    store.undo()
+    expect(get()).toMatchObject({ x: 120, w: 100 })
+    store.undo()
+    expect(get()).toMatchObject({ x: 10, w: 100 })
+    store.redo()
+    expect(get()).toMatchObject({ x: 120, w: 100 })
+    store.redo()
+    expect(get()).toMatchObject({ x: 120, w: 160 })
   })
 })
 

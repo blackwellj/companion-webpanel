@@ -14,11 +14,11 @@
 import { app, ipcMain, shell, dialog, session, clipboard } from 'electron'
 import * as path from 'path'
 import * as fs from 'fs'
-import { createBackend, getLanAddresses } from '@cwp/backend'
+import { createBackend, getAdvertisedLanAddresses, getNetworkAccess } from '@cwp/backend'
 import { loadSettingsFile, saveSettingsFile, getSettingsPath, getDefaultSettings } from './settingsHelper'
 import { loadMeta, saveMeta, normalizePath, expandPath } from './metaConfig'
 import { initElectronI18n, t, ELECTRON_LANGUAGES, DEFAULT_LANGUAGE } from './i18n'
-import { findFreePort } from './portCheck'
+import { findFreePort, isPortFree } from './portCheck'
 import { StartupWindow } from './startupWindow'
 import { AppTray } from './tray'
 import { PanelWindow } from './panelWindow'
@@ -63,20 +63,25 @@ async function main(): Promise<void> {
 
   // Datei fehlt (erster Start, verschoben oder gelöscht)?
   // KEIN Auto-Create — User wählt im Startup-Fenster eine Datei oder erstellt eine neue.
-  const configMissing = !fs.existsSync(activeSettingsPath)
-
-  let settings = configMissing
-    ? getDefaultSettings()
-    : loadSettingsFile(activeSettingsPath)
-
-  // Backwards-Compat: settings.settingsPath — Pointer auf anderen Pfad folgen.
-  // Nur wenn Zieldatei tatsächlich existiert (kein Auto-Create).
-  if (!configMissing && settings.settingsPath) {
-    const fromSettings = expandPath(settings.settingsPath)
-    if (fromSettings !== activeSettingsPath && fs.existsSync(fromSettings)) {
-      activeSettingsPath = fromSettings
+  let configMissing = !fs.existsSync(activeSettingsPath)
+  let configError: string | undefined
+  let settings = getDefaultSettings()
+  if (!configMissing) {
+    try {
       settings = loadSettingsFile(activeSettingsPath)
-      updateMeta({ settingsPath: normalizePath(activeSettingsPath) })
+      if (settings.settingsPath) {
+        const source = expandPath(settings.settingsPath)
+        if (source !== activeSettingsPath && fs.existsSync(source)) {
+          activeSettingsPath = source
+          settings = loadSettingsFile(activeSettingsPath)
+          updateMeta({ settingsPath: normalizePath(activeSettingsPath) })
+        }
+      }
+    } catch (err) {
+      console.error('[Electron] Cannot read settings:', err)
+      configError = 'Sidekick could not open this settings file. It has not been overwritten. Choose a valid file or create a new one.'
+      configMissing = true
+      settings = getDefaultSettings()
     }
   }
 
@@ -92,7 +97,8 @@ async function main(): Promise<void> {
 
   // ─── Port-Check ────────────────────────────────────────────────────────────
 
-  const actualPort = await findFreePort(configuredPort)
+  const bindAddress = getNetworkAccess().bindAddress
+  const actualPort = configMissing ? null : await findFreePort(configuredPort, 10, bindAddress)
   const portAuto = actualPort !== null && actualPort !== configuredPort
 
   // ─── Status-State ──────────────────────────────────────────────────────────
@@ -102,9 +108,10 @@ async function main(): Promise<void> {
     port: actualPort ?? 0,
     portAuto,
     configMissing: configMissing || undefined,
+    configError,
     language: uiLanguage,
     // Netzwerk-Adressen für die Zeile "Netzwerk:" im Startfenster (Tablet/zweiter PC)
-    lanAddresses: getLanAddresses(),
+    lanAddresses: getAdvertisedLanAddresses(),
     hosts: configMissing
       ? []
       : settings.hosts
@@ -126,14 +133,11 @@ async function main(): Promise<void> {
   // Cache + Service Worker im Hintergrund löschen (fire-and-forget) — vorher
   // blockierte das den Startup um ~300 ms. Frontend wird mit frischem Cache
   // geladen sobald Backend-Port live ist; der Timer kommt sowieso danach.
-  session.defaultSession.clearCache().catch((err) => {
-    console.warn('[Electron] clearCache fehlgeschlagen:', err)
-  })
-  session.defaultSession.clearStorageData({
-    storages: ['cachestorage', 'serviceworkers'],
-  }).catch((err) => {
-    console.warn('[Electron] clearStorageData fehlgeschlagen:', err)
-  })
+  // Finish clearing the native profile cache before any dashboard load.
+  const nativeCacheReady = Promise.allSettled([
+    session.defaultSession.clearCache(),
+    session.defaultSession.clearStorageData({ storages: ['cachestorage', 'serviceworkers'] }),
+  ])
 
   // ─── Backend starten (asynchron, nicht blockierend) ───────────────────────
 
@@ -159,13 +163,17 @@ async function main(): Promise<void> {
   // Bei fehlendem Config-File kein Backend starten — User muss erst Datei wählen.
   if (actualPort !== null && !configMissing) {
     createBackend(settings, actualPort, settingsPath, onHostStatus, staticDir)
-      .then((instance) => {
+      .then(async (instance) => {
         backendInstance = instance
+        await nativeCacheReady
         if (process.env.SIDEKICK_START_PANEL) panelWindow.open('http://127.0.0.1:'+actualPort+'/?panel='+encodeURIComponent(process.env.SIDEKICK_START_PANEL)+'&lang=en')
         startupWindow.sendStatusUpdate(appStatus)
       })
       .catch((err) => {
         console.error('[Electron] Backend-Start fehlgeschlagen:', err)
+        appStatus.port = 0
+        appStatus.portError = 'Sidekick could not start the server. Check the port and settings.'
+        startupWindow.sendStatusUpdate(appStatus)
       })
   }
 
@@ -194,12 +202,12 @@ async function main(): Promise<void> {
     const params = new URLSearchParams(extra)
     if (meta.language) params.set('lang', meta.language)
     const query = params.toString()
-    return `http://localhost:${appStatus.port}/${query ? `?${query}` : ''}`
+    return `http://127.0.0.1:${appStatus.port}/${query ? `?${query}` : ''}`
   }
 
   const tray = new AppTray(
-    () => panelWindow.open(panelUrl()),
-    () => shell.openExternal(panelUrl()),
+    () => { if (appStatus.port) void nativeCacheReady.then(() => panelWindow.open(panelUrl())) },
+    () => { if (appStatus.port) void shell.openExternal(panelUrl()) },
     () => startupWindow.show(),
     () => askQuit(),
   )
@@ -231,8 +239,9 @@ async function main(): Promise<void> {
   })
 
   // Panel im App-Fenster öffnen und dort direkt den Geräte-Links-Dialog zeigen
-  ipcMain.handle('open-device-links', () => {
-    panelWindow.open(panelUrl({ links: '1' }))
+  ipcMain.handle('open-device-links', async () => {
+    await nativeCacheReady
+    if (appStatus.port) panelWindow.open(panelUrl({ links: '1' }))
   })
 
   ipcMain.handle('get-i18n-strings', () => ({
@@ -303,6 +312,7 @@ async function main(): Promise<void> {
   ipcMain.handle('apply-settings-path', async (_event, normalizedNewPath: string) => {
     // Nur meta.json aktualisieren — keine Dateien anlegen oder überschreiben.
     // showOpenDialog liefert nur existierende Dateien, daher kein Copy nötig.
+    loadSettingsFile(expandPath(normalizedNewPath), false)
     updateMeta({ settingsPath: normalizedNewPath })
     app.relaunch()
     app.exit(0)
@@ -310,11 +320,14 @@ async function main(): Promise<void> {
 
   ipcMain.handle('new-settings-file', async () => {
     const result = await dialog.showSaveDialog({
-      defaultPath: path.join(path.dirname(activeSettingsPath), 'companionwebpanel.json'),
+      defaultPath: path.join(path.dirname(activeSettingsPath), configError ? 'companionwebpanel-recovered.json' : 'companionwebpanel.json'),
       filters: [{ name: 'JSON Settings', extensions: ['json'] }],
     })
     if (result.canceled || !result.filePath) return null
     const newAbsPath = result.filePath
+    if (configError && path.resolve(newAbsPath).toLowerCase() === path.resolve(activeSettingsPath).toLowerCase()) {
+      throw new Error('Choose a different file name so the damaged settings are preserved.')
+    }
     saveSettingsFile(newAbsPath, getDefaultSettings())
     updateMeta({ settingsPath: normalizePath(newAbsPath) })
     app.relaunch()
@@ -323,36 +336,63 @@ async function main(): Promise<void> {
   })
 
   ipcMain.handle('open-panel', () => {
-    shell.openExternal(panelUrl())
+    if (appStatus.port) void shell.openExternal(panelUrl())
   })
 
-  ipcMain.handle('open-panel-app', () => {
-    panelWindow.open(panelUrl())
+  ipcMain.handle('open-panel-app', async () => {
+    await nativeCacheReady
+    if (appStatus.port) panelWindow.open(panelUrl())
   })
 
   ipcMain.on('hide-window', () => startupWindow.hide())
 
+  let changingPort = false
   ipcMain.handle('change-port', async (_event, newPort: number) => {
-    // Settings updaten
-    settings.server = { port: newPort }
-    saveSettingsFile(activeSettingsPath, settings)
-
-    // Backend neu starten mit neuem Port (staticDir beibehalten).
-    // Fehler beim Stop protokollieren, aber nicht propagieren — sonst bleibt der
-    // Renderer in einem hängenden Promise und altes Backend läuft evtl. weiter.
-    if (backendInstance) {
-      try {
-        await backendInstance.stop()
-      } catch (err) {
-        console.error('[Electron] Backend-Stop fehlgeschlagen:', err)
-      }
+    if (!Number.isInteger(newPort) || newPort < 1024 || newPort > 65535) throw new Error('Choose a port from 1024 to 65535.')
+    if (configMissing) throw new Error('Open a valid settings file before changing the port.')
+    if (newPort === appStatus.port) return
+    if (changingPort) throw new Error('A port change is already in progress.')
+    if (panelWindow.isOpen()) throw new Error('Save your edits and close the Sidekick panel before changing ports.')
+    changingPort = true
+    const oldPort = appStatus.port
+    const oldBackend = backendInstance
+    let rollback: typeof settings | undefined
+    let stopped = false
+    let written = false
+    try {
+      if (!(await isPortFree(newPort, bindAddress))) throw new Error('That port is already in use.')
+      loadSettingsFile(activeSettingsPath, false)
       backendInstance = null
+      stopped = true
+      await oldBackend?.stop()
+      // Read after closing the old listener so every confirmed save is retained.
+      rollback = loadSettingsFile(activeSettingsPath, false)
+      const latest = { ...rollback, server: { ...rollback.server, port: newPort } }
+      saveSettingsFile(activeSettingsPath, latest)
+      written = true
+      backendInstance = await createBackend(latest, newPort, settingsPath, onHostStatus, staticDir)
+      settings = latest
+      appStatus.port = newPort
+      appStatus.portAuto = false
+      appStatus.portError = undefined
+    } catch (err) {
+      if (stopped) {
+        try {
+          const oldSettings = rollback ?? loadSettingsFile(activeSettingsPath, false)
+          if (written && rollback) saveSettingsFile(activeSettingsPath, rollback)
+          if (oldPort) backendInstance = await createBackend(oldSettings, oldPort, settingsPath, onHostStatus, staticDir)
+        } catch (restoreError) {
+          console.error('[Electron] Could not restore previous server:', restoreError)
+          appStatus.port = 0
+          appStatus.portError = 'Could not reopen the previous port. Your settings file is retained.'
+        }
+      }
+      throw err
+    } finally {
+      changingPort = false
+      startupWindow.sendStatusUpdate(appStatus)
+      tray.updateStatus(appStatus)
     }
-    backendInstance = await createBackend(settings, newPort, settingsPath, onHostStatus, staticDir)
-    appStatus.port = newPort
-    appStatus.portAuto = false
-    startupWindow.sendStatusUpdate(appStatus)
-    tray.updateStatus(appStatus)
   })
 
   ipcMain.on('quit', () => askQuit())

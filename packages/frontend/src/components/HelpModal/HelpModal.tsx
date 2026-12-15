@@ -5,6 +5,7 @@
  * Tabs: KI-Kontext (Download), Shortcuts, Features.
  * ESC und Backdrop-Klick schließen das Modal.
  */
+import { sidekickBuildLabel } from '../../utils/buildInfo'
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -267,6 +268,7 @@ export function HelpModal({ onClose }: HelpModalProps) {
               }}>
                 <p style={{ color: '#ccc', fontSize: 12, margin: '0 0 8px 0', lineHeight: 1.5 }}>
                   {t('helpModal.appDesc')}
+                <span style={{ display: 'block', marginTop: 6, overflowWrap: 'anywhere' }}>Build: {sidekickBuildLabel()}</span>
                 </p>
                 <p style={{ color: '#888', fontSize: 11, margin: '0 0 4px 0' }}>
                   • {t('helpModal.appMultiHost')}

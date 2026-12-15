@@ -16,6 +16,6 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/probe.cjs ./probe.cjs
-ENV NODE_ENV=production SERVE_FRONTEND=1 CLIENT_WS_PORT=8080 SETTINGS_PATH=/data/settings.json
+ENV NODE_ENV=production SERVE_FRONTEND=1 CLIENT_WS_PORT=8080 SIDEKICK_BIND_ADDRESS=0.0.0.0 SIDEKICK_ADVERTISE_LAN=0 SETTINGS_PATH=/data/settings.json
 USER node
 CMD ["node", "packages/backend/dist/standalone.js"]

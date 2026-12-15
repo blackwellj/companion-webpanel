@@ -48,6 +48,8 @@ export interface HostProfile {
   maxPages?: number
   /** Lokale Page-Namen. Key = Page-Nummer (1-basiert). */
   pageNames?: Record<number, string>
+  /** Operator-declared intended use; does not identify connected equipment. */
+  declaredMode?: 'rehearsal' | 'production'
 }
 
 // ─── Canvas / Element Types ───────────────────────────────────────────────────
@@ -550,4 +552,43 @@ export function xairDbToFader(db: number): number {
   if (db >= -30) return (db + 50) / 80
   if (db >= -60) return (db + 70) / 160
   return (db + 90) / 480
+}
+
+/** Validate persisted/imported settings before allowing any services to use them. */
+export function normalizeSettings(input: unknown, allowLegacy = false): Settings {
+  const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+  if (!object(input)) throw new Error('Settings must be a JSON object.')
+  const version = input.version
+  const legacy = allowLegacy && typeof version === 'string' && /^1\.[2-7]\.0$/.test(version)
+  if (version !== '1.8.0' && !legacy) throw new Error('Unsupported Sidekick settings version.')
+  if (!Array.isArray(input.hosts) || !Array.isArray(input.panels)) throw new Error('Settings must contain host and panel lists.')
+  const isPort = (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 65535
+  const validServer = input.server === undefined || (object(input.server) &&
+    (input.server.port === undefined || isPort(input.server.port)))
+  if (!validServer) throw new Error('The settings server port is invalid.')
+  const hostIds = new Set<string>()
+  for (const host of input.hosts) {
+    if (!object(host) || typeof host.id !== 'string' || !host.id || hostIds.has(host.id) ||
+        typeof host.name !== 'string' || typeof host.host !== 'string' || !host.host.trim() ||
+        !object(host.satellite) || !isPort(host.satellite.wsPort) ||
+        (host.httpPort !== undefined && !isPort(host.httpPort))) throw new Error('A Companion host in the settings is invalid.')
+    hostIds.add(host.id)
+  }
+  const panelIds = new Set<string>()
+  for (const panel of input.panels) {
+    if (!object(panel) || typeof panel.id !== 'string' || !panel.id || panelIds.has(panel.id) ||
+        typeof panel.name !== 'string' || !Array.isArray(panel.elements)) throw new Error('A panel in the settings is invalid.')
+    panelIds.add(panel.id)
+    const elementIds = new Set<string>()
+    for (const element of panel.elements) {
+      if (!object(element) || typeof element.id !== 'string' || !element.id ||
+          elementIds.has(element.id) || typeof element.type !== 'string') throw new Error('A widget in the settings is invalid.')
+      if (!['x', 'y', 'w', 'h'].every(key => Number.isFinite(element[key]))) throw new Error('A widget position or size is invalid.')
+      elementIds.add(element.id)
+    }
+  }
+  if (input.settingsPath !== undefined && typeof input.settingsPath !== 'string') throw new Error('The settings file reference is invalid.')
+  const activeHostId = typeof input.activeHostId === 'string' ? input.activeHostId : ''
+  if (!legacy && activeHostId === input.activeHostId) return input as unknown as Settings
+  return { ...input, version: '1.8.0', server: input.server ?? { port: 8080 }, activeHostId } as unknown as Settings
 }

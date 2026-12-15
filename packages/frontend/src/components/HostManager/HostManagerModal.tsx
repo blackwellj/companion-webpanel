@@ -163,6 +163,7 @@ function HostForm({ value, onChange }: HostFormProps) {
   const { t } = useTranslation()
   const set = (patch: Partial<Omit<HostProfile, 'id'>>) => onChange({ ...value, ...patch })
   const [pageNamesOpen, setPageNamesOpen] = React.useState(false)
+  const declaredModeId = React.useId()
   const maxP = value.maxPages ?? 99
   const pageNums = Array.from({ length: maxP }, (_, i) => i + 1)
 
@@ -225,6 +226,18 @@ function HostForm({ value, onChange }: HostFormProps) {
             onChange={(e) => set({ notes: e.target.value })}
           />
         </div>
+      </div>
+      <div>
+        <label htmlFor={declaredModeId} style={labelStyle}>Declared host mode</label>
+        <select id={declaredModeId} aria-describedby={declaredModeId + '-hint'} style={inputStyle} value={value.declaredMode ?? ''} onChange={e => {
+          const mode = e.target.value
+          set({ declaredMode: mode === 'rehearsal' || mode === 'production' ? mode : undefined })
+        }}>
+          <option value="">Not declared</option>
+          <option value="rehearsal">Rehearsal</option>
+          <option value="production">Production</option>
+        </select>
+        <small id={declaredModeId + '-hint'}>Operator label only. Does not verify a live device or simulator.</small>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
@@ -356,7 +369,7 @@ function HostEditModal({ host, prefill, onSave, onCancel }: HostEditModalProps) 
   const [formValue, setFormValue] = useState<Omit<HostProfile, 'id'>>(
     host
       ? { name: host.name, host: host.host, satellite: host.satellite, httpPort: host.httpPort,
-          notes: host.notes ?? '',
+          notes: host.notes ?? '', declaredMode: host.declaredMode,
           autoConnect: host.autoConnect, showInToolbar: host.showInToolbar,
           gridCols: host.gridCols, gridRows: host.gridRows, maxPages: host.maxPages, pageNames: host.pageNames }
       : { ...emptyHost(), ...prefill }

@@ -11,6 +11,6 @@ COPY --from=build /app/packages ./packages
 COPY CompanionWebpannelSettings.example.json ./example.json
 COPY deploy/production/start-sidekick.cjs ./start-sidekick.cjs
 RUN mkdir /data && chown node:node /data
-ENV NODE_ENV=production SERVE_FRONTEND=1 CLIENT_WS_PORT=8080 SETTINGS_PATH=/data/settings.json
+ENV NODE_ENV=production SERVE_FRONTEND=1 CLIENT_WS_PORT=8080 SIDEKICK_BIND_ADDRESS=0.0.0.0 SIDEKICK_ADVERTISE_LAN=0 SETTINGS_PATH=/data/settings.json
 USER node
 CMD ["node","start-sidekick.cjs"]

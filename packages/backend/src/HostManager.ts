@@ -282,6 +282,8 @@ export class HostManager {
           const useGeometry = el.render?.showBitmap === true && el.render?.scaleBitmap !== false
           const dims = useGeometry ? deriveBitmapDims(el.w, el.h, base) : { w: base, h: base }
           addRef(el.ref, dims.w, dims.h)
+        } else if (el.type === 'meter') {
+          addRef(el.source?.ref)
         } else if (el.type === 'channelStrip') {
           addRef(el.refs.button.ref, 72)
           addRef(el.refs.solo, 72)

@@ -52,7 +52,7 @@ systemctl enable --now companion-playground-update.timer
 
 ### Browser access
 
-On a tailnet with MagicDNS and HTTPS certificates enabled, configure persistent HTTPS proxies. Open the printed URLs in Safari on an iPhone connected to the same tailnet. Apply tailnet access rules as appropriate for users allowed to control these applications.
+On a tailnet with MagicDNS and HTTPS certificates enabled, configure persistent HTTPS proxies. Open the printed URLs in Safari on an iPhone connected to the same tailnet. Apply tailnet access rules as appropriate for users allowed to control these applications. Keep the Sidekick host port mapped to loopback. Sidekick uses WebSocket upgrades on /ws at the same host and scheme as the page; custom proxies must preserve the original Host and pass those upgrades.
 
 ```sh
 tailscale serve --yes --bg --https=9443 http://127.0.0.1:18089

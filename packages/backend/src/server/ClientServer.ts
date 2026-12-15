@@ -29,11 +29,13 @@ import {
 } from '@cwp/shared'
 import { PageNameResolver } from './pageNames'
 import { readModuleCatalog, readModuleValue } from './moduleCatalog'
-import { companionRpc, runModuleAction } from './moduleActions'
+import { companionRpc, runModuleAction, triggerName, validateBinding } from './moduleActions'
 import { dispatchInput, inputValue } from './moduleInputs'
 import { FeedbackReader } from './moduleFeedback'
-import { stripControl } from '@cwp/shared'
-import { getLanAddresses } from './netInfo'
+import { normalizeSettings, stripControl } from '@cwp/shared'
+import { settingsRevision, writeSettingsFile } from './settingsFiles'
+import { getNetworkAccess } from './networkAccess'
+import { operatorMayUseControl, operatorMayUseRoute, operatorSettings, operatorVariableKey, operatorVariableKeys } from './operatorPolicy'
 
 export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
 export type RotateHandler = (hostId: string, page: number, row: number, col: number, direction: 1 | -1) => void
@@ -72,6 +74,8 @@ const STATIC_MIME_TYPES: Record<string, string> = {
 export class ClientServer {
   private httpServer: http.Server
   private wss: WebSocketServer
+  private listening: Promise<void>
+  private revision: string
   private clients = new Set<WebSocket>()
   private clientPresses = new Map<WebSocket, Set<PressKey>>()
   private onPress: PressHandler
@@ -87,7 +91,8 @@ export class ClientServer {
   private staticDir?: string
   // Seitennamen aus der Companion-HTTP-API (TTL-Cache, graceful bei Fehlern)
   private pageNames = new PageNameResolver()
-  private actionHosts = new Set<string>()
+  private activeDispatches = new Set<string>()
+  private virtualKeyHolders = new Map<string, number>()
   private feedbackReader = new FeedbackReader()
 
   constructor(
@@ -105,6 +110,7 @@ export class ClientServer {
     onDiscoveryStop?: DiscoveryToggleHandler,
   ) {
     this.settings = settings
+    this.revision = settingsRevision(settings)
     this.settingsPath = settingsPath
     this.onPress = onPress
     this.onRotate = onRotate
@@ -117,10 +123,14 @@ export class ClientServer {
     this.onDiscoveryStop = onDiscoveryStop
 
     // ─── HTTP Server ────────────────────────────────────────────────────────
+    const network = getNetworkAccess()
     this.httpServer = http.createServer((req, res) => {
-      res.setHeader('Access-Control-Allow-Origin', '*')
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+      const role = network.role(req)
+      if (!role) { res.writeHead(403); res.end('Network access denied'); return }
+      const route = req.url?.split('?')[0] ?? ''
+      if (role === 'operator' && !operatorMayUseRoute(req.method, route)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'This Sidekick action requires an editor.' })); return
+      }
 
       if (req.method === 'OPTIONS') {
         res.writeHead(204)
@@ -131,15 +141,16 @@ export class ClientServer {
       if (req.method === 'GET' && req.url === '/api/settings') {
         // Kein pretty-print — die API-Response wird nicht menschlich gelesen,
         // Frontend parst JSON sowieso. Spart 5-10 ms pro Request bei großem Settings-Objekt.
-        const json = JSON.stringify(this.settings)
-        res.writeHead(200, { 'Content-Type': 'application/json' })
+        const json = JSON.stringify(role === 'operator' ? operatorSettings(this.settings) : this.settings)
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Sidekick-Role': role, ...(role === 'editor' ? { ETag: this.revision } : {}) })
         res.end(json)
 
       } else if (req.method === 'GET' && req.url?.split('?')[0] === '/api/server-info') {
         // Netzwerk-Adressen dieses Rechners — der Geräte-Links-Dialog baut daraus
         // Adressen, die auch von anderen Geräten im LAN erreichbar sind (statt localhost).
         res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify({ port, addresses: getLanAddresses() }))
+        const address = this.httpServer.address()
+        res.end(JSON.stringify({ port: address && typeof address !== 'string' ? address.port : port, addresses: network.addresses }))
 
       } else if (req.method === 'POST' && req.url?.split('?')[0] === '/api/settings') {
         // Optionaler Query-Parameter ?client=<id>: identifiziert den speichernden Browser,
@@ -161,19 +172,17 @@ export class ClientServer {
         req.on('end', () => {
           if (aborted) return
           try {
-            const incoming = JSON.parse(body) as Settings
-
-            if (incoming.version !== '1.8.0') {
-              res.writeHead(400, { 'Content-Type': 'application/json' })
-              res.end(JSON.stringify({ error: `Ungültige Schema-Version: ${incoming.version}` }))
-              return
+            const expected = req.headers['if-match']
+            if (!expected || expected !== this.revision) {
+              res.writeHead(expected ? 412 : 428, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+              res.end(JSON.stringify({ error: expected ? 'Settings changed elsewhere. Reload before saving.' : 'Reload Sidekick to get the current settings revision before saving.' })); return
             }
-
-            const tmpPath = this.settingsPath + '.tmp'
-            fs.writeFileSync(tmpPath, JSON.stringify(incoming, null, 2), 'utf8')
-            fs.renameSync(tmpPath, this.settingsPath)
-
+            let incoming: Settings
+            try { incoming = normalizeSettings(JSON.parse(body)) }
+            catch (error) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: error instanceof SyntaxError ? 'Settings contain invalid JSON.' : (error as Error).message })); return }
+            writeSettingsFile(this.settingsPath, incoming)
             this.settings = incoming
+            this.revision = settingsRevision(incoming)
             this.onSettingsUpdate?.(incoming)
 
             // Alle verbundenen Browser informieren — andere Geräte laden die Settings neu,
@@ -181,7 +190,7 @@ export class ClientServer {
             this.broadcast({ t: 'settingsChanged', clientId: savingClientId })
 
             console.log('[ClientServer] Settings gespeichert')
-            res.writeHead(200, { 'Content-Type': 'application/json' })
+            res.writeHead(200, { 'Content-Type': 'application/json', ETag: this.revision })
             res.end(JSON.stringify({ ok: true }))
 
           } catch (err) {
@@ -271,15 +280,19 @@ export class ClientServer {
           if (element.type === 'moduleInput') { try { inputValue(element,value) } catch (error) { res.writeHead(400); res.end(JSON.stringify({error:error instanceof Error ? error.message : 'Invalid input value'})); return } }
           const host = this.settings.hosts.find(h => h.id === element.action.hostId)
           if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Companion host missing' })); return }
-          const key = host.host + ':' + (host.httpPort ?? 8000) + (element.type === 'moduleInput' ? ':input:' + JSON.stringify([panelId,elementId,slot??null]) : ':action')
-          if (this.actionHosts.has(key)) { res.writeHead(409); res.end(JSON.stringify({ error: 'Another action is being dispatched' })); return }
-          this.actionHosts.add(key)
+          if (element.type === 'moduleAction' && !validateBinding(element.action)) { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid module action binding' })); return }
+          const inputIdentity = JSON.stringify([panelId, elementId, slot ?? null])
+          // Only competing uses of the same managed control need serialization.
+          const key = JSON.stringify([host.host.toLowerCase(), host.httpPort ?? 8000, element.type,
+            element.type === 'moduleInput' ? inputIdentity : triggerName(element.action)])
+          if (this.activeDispatches.has(key)) { res.writeHead(409); res.end(JSON.stringify({ error: 'This control is already being dispatched' })); return }
+          this.activeDispatches.add(key)
           const rpc = companionRpc(host.host, host.httpPort ?? 8000)
           const confirm=element.action.requireOnline?moduleConnectionOnline(host.host,host.httpPort??8000,element.action.connectionId):Promise.resolve(true)
-          void confirm.then(online=>{if(!online)throw new Error('XR18 connection is offline');return element.type === 'moduleInput' ? dispatchInput(rpc,element,JSON.stringify([panelId,elementId,slot??null]),value) : runModuleAction(rpc, element.action)})
+          void confirm.then(online=>{if(!online)throw new Error('XR18 connection is offline');return element.type === 'moduleInput' ? dispatchInput(rpc,element,inputIdentity,value) : runModuleAction(rpc, element.action)})
             .then(() => { res.writeHead(202); res.end(JSON.stringify({ accepted: true })) })
             .catch(error => { console.error('[ModuleAction]', error); res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Action unavailable' })) })
-            .finally(() => this.actionHosts.delete(key))
+            .finally(() => this.activeDispatches.delete(key))
         })
 
       } else if (req.method === 'GET' && req.url?.split('?')[0] === '/api/module-values') {
@@ -287,7 +300,8 @@ export class ClientServer {
         res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store')
         let bindings: {hostId:string;label:string;name:string;onlineConnectionId?:string}[]
         try { bindings=JSON.parse(url.searchParams.get('bindings')??'[]'); if(!Array.isArray(bindings)||bindings.length>32||bindings.some(b=>!b||typeof b.hostId!=='string'||typeof b.label!=='string'||typeof b.name!=='string'||b.label.length>256||b.name.length>512))throw Error() } catch {res.writeHead(400);res.end(JSON.stringify({error:'Invalid bindings'}));return}
-        void Promise.all(bindings.map(async b=>{const h=this.settings.hosts.find(x=>x.id===b.hostId);if(!h)return null;try{if(b.onlineConnectionId&&!(await moduleConnectionOnline(h.host,h.httpPort??8000,b.onlineConnectionId)))return null;return await readModuleValue(h.host,h.httpPort??8000,b.label,b.name)}catch{return null}})).then(values=>{res.writeHead(200);res.end(JSON.stringify({values}))})
+        const allowedVariables = role === 'operator' ? operatorVariableKeys(this.settings) : null
+        void Promise.all(bindings.map(async b=>{if(allowedVariables && !allowedVariables.has(operatorVariableKey(b)))return null;const h=this.settings.hosts.find(x=>x.id===b.hostId);if(!h)return null;try{if(b.onlineConnectionId&&!(await moduleConnectionOnline(h.host,h.httpPort??8000,b.onlineConnectionId)))return null;return await readModuleValue(h.host,h.httpPort??8000,b.label,b.name)}catch{return null}})).then(values=>{res.writeHead(200);res.end(JSON.stringify({values}))})
       } else if (req.method === 'GET' && ['/api/module-catalog', '/api/module-value'].includes(req.url?.split('?')[0] ?? '')) {
         const url = new URL(req.url!, 'http://localhost')
         const host = this.settings.hosts.find(h => h.id === url.searchParams.get('hostId'))
@@ -393,19 +407,40 @@ export class ClientServer {
     })
 
     // ─── WebSocket Server ─────────────────────────────────────────────────
-    this.wss = new WebSocketServer({ server: this.httpServer })
+    this.wss = new WebSocketServer({ server: this.httpServer, verifyClient: (info: { req: http.IncomingMessage }) => network.allowsRequest(info.req) })
 
     this.wss.on('connection', (ws: WebSocket, req: http.IncomingMessage) => {
+      const role = network.role(req)
+      if (!role) { ws.close(1008); return }
       const ip = req.socket.remoteAddress ?? 'unknown'
       console.log(`[ClientServer] Client verbunden von ${ip}`)
       this.clients.add(ws)
       this.clientPresses.set(ws, new Set())
+      const virtualPresses = new Map<string, { deviceId: string; keyIndex: number }>()
+      const releaseVirtualKey = (key: string) => {
+        const target = virtualPresses.get(key)
+        if (!target) return
+        virtualPresses.delete(key)
+        const holders = this.virtualKeyHolders.get(key) ?? 1
+        if (holders > 1) this.virtualKeyHolders.set(key, holders - 1)
+        else {
+          this.virtualKeyHolders.delete(key)
+          this.onVPress?.(target.deviceId, target.keyIndex, false)
+        }
+      }
 
       this.emit('newClient', ws)
 
       ws.on('message', (raw) => {
+        if (!this.clients.has(ws)) return
         try {
           const msg = JSON.parse(raw.toString()) as FrontendToBackend
+          if (role === 'operator' && !operatorMayUseControl(this.settings, msg)) {
+            // A held key may have been removed by an editor before this release arrived.
+            const savedRelease = (msg.t === 'press' && msg.pressed === false && this.clientPresses.get(ws)?.has(pressKey(msg.hostId, msg.page, msg.row, msg.col))) ||
+              (msg.t === 'vPress' && msg.pressed === false && virtualPresses.has(JSON.stringify([msg.deviceId, msg.keyIndex])))
+            if (!savedRelease) return
+          }
           if (msg.t === 'press') {
             const key = pressKey(msg.hostId, msg.page, msg.row, msg.col)
             const presses = this.clientPresses.get(ws)
@@ -416,16 +451,31 @@ export class ClientServer {
             this.onPress(msg.hostId, msg.page, msg.row, msg.col, msg.pressed)
           } else if (msg.t === 'rotate') {
             this.onRotate?.(msg.hostId, msg.page, msg.row, msg.col, msg.direction)
-          } else if (msg.t === 'vPress') {
-            this.onVPress?.(msg.deviceId, msg.keyIndex, msg.pressed)
+          } else if (msg.t === 'vPress' && typeof msg.deviceId === 'string' && msg.deviceId &&
+                     Number.isSafeInteger(msg.keyIndex) && msg.keyIndex >= 0 && typeof msg.pressed === 'boolean') {
+            const { deviceId, keyIndex, pressed } = msg
+            const key = JSON.stringify([deviceId, keyIndex])
+            if (!pressed) releaseVirtualKey(key)
+            else if (!virtualPresses.has(key)) {
+              virtualPresses.set(key, { deviceId, keyIndex })
+              const holders = this.virtualKeyHolders.get(key) ?? 0
+              this.virtualKeyHolders.set(key, holders + 1)
+              if (holders === 0) this.onVPress?.(deviceId, keyIndex, true)
+            }
           }
         } catch {
           console.warn('[ClientServer] Ungültige Nachricht vom Client')
         }
       })
 
+      let cleanedUp = false
       const cleanup = () => {
+        if (cleanedUp) return
+        cleanedUp = true
         this.clients.delete(ws)
+        for (const key of virtualPresses.keys()) {
+          try { releaseVirtualKey(key) } catch (error) { console.error('[ClientServer] Virtual key release failed:', error) }
+        }
         const presses = this.clientPresses.get(ws)
         if (presses && presses.size > 0) {
           console.warn(`[ClientServer] Client ${ip} getrennt mit ${presses.size} offenem/n Press(es) — sende PRESSED=false`)
@@ -452,19 +502,24 @@ export class ClientServer {
       })
     })
 
-    this.httpServer.on('error', (err: NodeJS.ErrnoException) => {
-      if (err.code === 'EADDRINUSE') {
-        console.error(`[ClientServer] Port ${port} ist bereits belegt — laufenden Prozess beenden und neu starten.`)
-        process.exit(1)
-      } else {
-        console.error('[ClientServer] Server-Fehler:', err)
-      }
+    this.wss.on('error', err => console.error('[ClientServer] WebSocket:', err.message))
+    this.httpServer.on('error', err => console.error('[ClientServer] HTTP:', err.message))
+    this.listening = new Promise((resolve, reject) => {
+      const onError = (err: Error) => { this.httpServer.removeListener('listening', onListening); reject(err) }
+      const onListening = () => { this.httpServer.removeListener('error', onError); resolve() }
+      this.httpServer.once('error', onError)
+      this.httpServer.once('listening', onListening)
+      this.httpServer.listen(port, network.bindAddress)
     })
+    // Direct callers can still construct synchronously; factory users await ready().
+    void this.listening.catch(() => {})
+  }
 
-    this.httpServer.listen(port, process.env.SIDEKICK_BIND_ADDRESS || undefined, () => {
-      console.log(`[ClientServer] HTTP+WS auf http://localhost:${port}`)
-      console.log(`[ClientServer] Settings-API: http://localhost:${port}/api/settings`)
-    })
+  async ready(): Promise<number> {
+    await this.listening
+    const address = this.httpServer.address()
+    if (!address || typeof address === 'string') throw new Error('Sidekick did not bind a TCP port.')
+    return address.port
   }
 
   broadcast(msg: BackendToFrontend): void {
@@ -497,16 +552,15 @@ export class ClientServer {
   }
 
   close(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      for (const ws of this.clients) ws.terminate()
-      this.clients.clear()
-
-      this.wss.close()
-      if (typeof (this.httpServer as any).closeAllConnections === 'function') {
-        ;(this.httpServer as any).closeAllConnections()
-      }
-      this.httpServer.close((err) => (err ? reject(err) : resolve()))
+    for (const ws of this.clients) ws.terminate()
+    const socketsClosed = new Promise<void>((resolve, reject) => {
+      this.wss.close(err => err ? reject(err) : resolve())
     })
+    const httpClosed = new Promise<void>((resolve, reject) => {
+      this.httpServer.close(err => err ? reject(err) : resolve())
+      this.httpServer.closeAllConnections?.()
+    })
+    return Promise.all([socketsClosed, httpClosed]).then(() => undefined)
   }
 
   private newClientListeners: Array<(ws: WebSocket) => void> = []

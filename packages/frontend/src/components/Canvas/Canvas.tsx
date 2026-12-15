@@ -27,6 +27,7 @@ import { DragDeltaContext } from '../../context/DragDeltaContext'
 import { createGridSnapModifier, snapWidgetDelta } from '../../canvas/snapModifier'
 import { CompanionButtonElement } from '../Elements/CompanionButtonElement'
 import { ShapeElement } from '../Elements/ShapeElement'
+import { CompanionMeterElement } from '../Elements/CompanionMeterElement'
 import { LabelElement } from '../Elements/LabelElement'
 import {ProductionTool} from '../Elements/ProductionTool'
 import { MediaWidget } from '../Elements/MediaWidget'
@@ -37,7 +38,7 @@ import { ChannelStripElement } from '../Elements/ChannelStripElement'
 import { VirtualCompanionDeckElement } from '../Elements/VirtualCompanionDeckElement'
 import { EditableElement } from './EditableElement'
 import { LassoSelect } from './LassoSelect'
-import { Point, lassoHitsElement } from '../../utils/geometry'
+import { Point, dynamicCanvasSize, lassoHitsElement } from '../../utils/geometry'
 import { PropertiesPanel } from '../PropertiesPanel/PropertiesPanel'
 import { AddElementMenu } from '../AddElement/AddElementMenu'
 
@@ -65,9 +66,10 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   const zoom = useAppStore(selectZoom)
   const autoZoom = useAppStore(selectAutoZoom)
   const { t } = useTranslation()
+  const originRef = useRef<HTMLDivElement>(null)
+  const outerRef = useRef<HTMLDivElement>(null)
   const scrollWrapperRef = useRef<HTMLDivElement>(null)
 
-  const containerRef = useRef<HTMLDivElement>(null)
   const dragTargets = useRef<string[]>([])
   const dropPointer = useRef<{ x: number; y: number } | null>(null)
   useEffect(() => {
@@ -119,7 +121,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
     }
     el.addEventListener('wheel', handler, { passive: false })
     return () => el.removeEventListener('wheel', handler)
-  }, [setZoom, setAutoZoom])
+  }, [setZoom, setAutoZoom, mode])
 
   // Auto-zoom: ResizeObserver passt Zoom ans Fenster an wenn panel.autoZoom aktiv.
   // mode in Deps: beim Wechsel view↔edit wird der DOM-Baum neu gemountet (DndContext-Wrapper),
@@ -173,7 +175,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   // divides by zoom so Lasso/ContextMenu coords map back to canvas-space
   const getCanvasPos = useCallback(
     (e: React.PointerEvent): Point => {
-      const container = containerRef.current
+      const container = originRef.current
       if (!container) return { x: 0, y: 0 }
       const bounds = container.getBoundingClientRect()
       return {
@@ -192,8 +194,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
     const group = state.selectedIds.has(id) ? state.selectedIds : new Set([id])
     dragTargets.current = elements.filter(el => group.has(el.id) && !el.locked).map(el => el.id)
     selectElements(dragTargets.current)
-    saveUndoSnapshot(dragTargets.current)
-  }, [selectElements, saveUndoSnapshot])
+  }, [selectElements])
 
   const handleDragMove = useCallback((event: DragMoveEvent) => {
     setDragDelta({ dx: event.delta.x, dy: event.delta.y })
@@ -219,23 +220,20 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
         : { x: delta.x / currentZoom, y: delta.y / currentZoom }
       const grabbed = currentPanel.elements.find(el => el.id === String(event.active.id))
       if (grabbed && snapEnabled) actual = snapWidgetDelta(grabbed, actual, gridSize)
-      for (const id of targets) {
-        const el = currentPanel.elements.find((e) => e.id === id)
-        if (!el) continue
-        updateElementGeometry(panelId, id, {
-          x: Math.round(el.x + actual.x),
-          y: Math.round(el.y + actual.y),
-        })
-      }
+      const changes = currentPanel.elements.filter(el => targets.includes(el.id) && !el.locked)
+        .map(el => ({ id: el.id, x: Math.round(el.x + actual.x), y: Math.round(el.y + actual.y), el }))
+        .filter(({ x, y, el }) => x !== el.x || y !== el.y)
+      saveUndoSnapshot(changes.map(({ id }) => id), panelId)
+      for (const { id, x, y } of changes) updateElementGeometry(panelId, id, { x, y })
       setDragDelta(null)
     },
-    [updateElementGeometry, gridSize, snapEnabled],
+    [updateElementGeometry, gridSize, snapEnabled, saveUndoSnapshot],
   )
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (mode !== 'edit') return
     e.preventDefault()
-    const rect = containerRef.current?.getBoundingClientRect()
+    const rect = originRef.current?.getBoundingClientRect()
     const canvasPos = rect
       ? { x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom }
       : { x: e.clientX, y: e.clientY }
@@ -244,7 +242,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
 
   const handleLassoPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (mode !== 'edit') return
-    if (e.target !== e.currentTarget) return  // nur auf leerem Canvas
+    if (e.target !== e.currentTarget && e.target !== originRef.current) return  // nur auf leerem Canvas
     if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     isLassoing.current = true
@@ -293,39 +291,36 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   }, [selectElements])
 
   const canvasBackground = panel?.canvas?.background ?? '#0f141a'
-  const canvasWidth = panel?.canvas?.width
-  const canvasHeight = panel?.canvas?.height
-  const isFixedCanvas = !!canvasWidth && !!canvasHeight
+  const fixedWidth = panel?.canvas?.width
+  const fixedHeight = panel?.canvas?.height
+  const isFixedCanvas = !!fixedWidth && !!fixedHeight
   const textureCss = getTextureCss(panel?.canvas?.texture)
-
-  // Scrollbarsteuerung: overflow:hidden wenn Canvas in den verfügbaren Bereich passt,
-  // overflow:auto wenn Canvas größer ist (Zoomed-In oder Canvas > Fenstergröße).
-  // Der äußere Container (outerRef) wird beobachtet — nicht scrollWrapperRef, da dessen
-  // clientWidth bei overflow:auto durch die Scrollleiste selbst verkleinert wird.
-  const outerRef = useRef<HTMLDivElement>(null)
-  const [overflowMode, setOverflowMode] = useState<'hidden' | 'auto'>('hidden')
+  const [viewport, setViewport] = useState({ width: 0, height: 0 })
   useEffect(() => {
-    const el = outerRef.current
+    const el = scrollWrapperRef.current
     if (!el) return
-    const check = () => {
-      const w = el.clientWidth
-      const h = el.clientHeight
-      if (!canvasWidth || !canvasHeight) { setOverflowMode('hidden'); return }
-      const fits = Math.round(canvasWidth * zoom) <= w && Math.round(canvasHeight * zoom) <= h
-      setOverflowMode(fits ? 'hidden' : 'auto')
-    }
-    check()
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [canvasWidth, canvasHeight, zoom])
+    const measure = () => setViewport(prev => {
+      const width = el.clientWidth, height = el.clientHeight
+      return prev.width === width && prev.height === height ? prev : { width, height }
+    })
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [mode])
+  const dynamicSize = dynamicCanvasSize(viewport, zoom, panel?.elements ?? [])
+  const canvasWidth = fixedWidth || dynamicSize.width
+  const canvasHeight = fixedHeight || dynamicSize.height
+  const originX = fixedWidth ? 0 : -dynamicSize.x
+  const originY = fixedHeight ? 0 : -dynamicSize.y
   const textureBgSize = getTextureBackgroundSize(panel?.canvas?.texture)
 
   // Edit-Mode: Dual-Grid als repeating-linear-gradient im backgroundImage.
   // Major-Linien bei gridSize (= Snap-Positionen, besser sichtbar).
   // Minor-Linien bei gridSize/4 (feineres Raster, dezenter).
   const minorGridSize = gridSize / 4
-  const editGridLayers = mode === 'edit' ? [
+  const gridVisible = panel?.grid?.enabled ?? true
+  const editGridLayers = gridVisible && mode === 'edit' ? [
     // Major (Snap-Positionen)
     `repeating-linear-gradient(0deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 1px, transparent 1px, transparent ${gridSize}px)`,
     `repeating-linear-gradient(90deg, rgba(255,255,255,0.14) 0px, rgba(255,255,255,0.14) 1px, transparent 1px, transparent ${gridSize}px)`,
@@ -335,7 +330,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   ] : []
 
   // backgroundImage: Edit-Grid (oben) + Dot-Grid + Textur (unten)
-  const bgImageLayers = [...editGridLayers, DOT_GRID, ...(textureCss !== 'none' ? [textureCss] : [])]
+  const bgImageLayers = [...editGridLayers, ...(gridVisible ? [DOT_GRID] : []), ...(textureCss !== 'none' ? [textureCss] : [])]
   const backgroundImageLayers = bgImageLayers.join(', ')
 
   // backgroundSize: pro Layer ein Eintrag — alle Gradient-Layer brauchen 'auto',
@@ -361,38 +356,27 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
           justify-content:center — beim Überlauf vollständig scrollbar. */}
       <div
         ref={scrollWrapperRef}
-        style={{ position: 'absolute', inset: 0, overflow: overflowMode, display: isFixedCanvas ? 'flex' : 'block' }}
+        style={{ position: 'absolute', inset: 0, overflow: 'auto', display: isFixedCanvas ? 'flex' : 'block' }}
       >
-        {/* Größen-Reserve: reserviert scroll-Platz entsprechend dem skalierten Canvas.
-            Bei fixem Canvas: KEIN minWidth/minHeight — sonst entsteht ein Feedback-Loop:
-            Scrollleiste erscheint (1px Overflow) → reduziert clientWidth → 100% schrumpft
-            → fixer Canvas > 100% → Scrollleiste gerechtfertigt → beide Leisten locked.
-            Ohne min* bricht dieser Loop. Bei dynamischem Canvas füllt '100%' den Viewport. */}
+        {/* Reserve the scaled canvas size so the scroll area reaches its edges. */}
         <div
-          style={canvasWidth && canvasHeight ? {
-            width: canvasWidth * zoom,
-            height: canvasHeight * zoom,
-            margin: 'auto',
+          style={{
+            width: Math.round(canvasWidth * zoom),
+            height: Math.round(canvasHeight * zoom),
+            margin: isFixedCanvas ? "auto" : undefined,
             flexShrink: 0,
-          } : {
-            width: '100%',
-            height: '100%',
+            overflow: "clip",
           }}
         >
-          {/* Scale-Root: CSS-Transform auf Canvas-Inhalt.
-              minHeight: '100%' bei dynamischer Canvas-Größe — sonst erbt containerRef 0px Höhe
-              und das backgroundImage (Grid) wird nicht gerendert. */}
-          <div style={{ transform: `scale(${zoom})`, transformOrigin: 'top left', minHeight: canvasHeight ? undefined : '100%' }}>
+          <div style={{ transform: "scale(" + zoom + ")", transformOrigin: "top left", width: canvasWidth, height: canvasHeight }}>
             <div
-              ref={containerRef}
               style={{
                 position: 'relative',
-                width: canvasWidth ?? '100%',
-                height: canvasHeight ?? '100%',
-                minWidth: canvasWidth ? undefined : '100%',
-                minHeight: canvasHeight ? undefined : '100%',
+                width: canvasWidth,
+                height: canvasHeight,
                 background: canvasBackground,
                 backgroundImage: backgroundImageLayers,
+                backgroundPosition: originX + "px " + originY + "px",
                 ...(backgroundSizeLayers ? { backgroundSize: backgroundSizeLayers } : {}),
               }}
               onClick={mode === 'edit' ? () => { if (!lassoDidMove.current) clearSelection() } : undefined}
@@ -418,11 +402,13 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
                   <div style={{ fontSize: 12 }}>{t('canvas.noPanelHint')}</div>
                 </div>
               ) : (
-                renderElements(panel.elements, panel.id, mode, sendPress, sendRotate, sendVPress)
+                <div ref={originRef} style={{ position: "absolute", left: originX, top: originY, right: 0, bottom: 0 }}>
+                  {renderElements(panel.elements, panel.id, mode, sendPress, sendRotate, sendVPress)}
+                </div>
               )}
 
               {mode === 'edit' && lassoPoints.length >= 2 && (
-                <LassoSelect points={lassoPoints} />
+                <LassoSelect points={lassoPoints.map(p => ({ x: p.x + originX, y: p.y + originY }))} />
               )}
             </div>
           </div>
@@ -520,7 +506,7 @@ function renderInner(
     case 'virtualCompanionDeck':
       return <VirtualCompanionDeckElement element={el} mode={mode} sendVPress={sendVPress} isContained={isContained} />
     case 'meter':
-      return null // TODO Phase 3.4
+      return <CompanionMeterElement element={el} isContained={isContained} />
     default:
       return null
   }

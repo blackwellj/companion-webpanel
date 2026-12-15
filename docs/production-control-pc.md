@@ -113,6 +113,9 @@ Environment=NODE_ENV=production
 Environment=SETTINGS_PATH=/var/lib/sidekick/settings.json
 Environment=SERVE_FRONTEND=1
 Environment=CLIENT_WS_PORT=8080
+# Enable tablet access only on an isolated show network, with firewall restrictions.
+# Omit this line for same-PC operator access only.
+Environment=SIDEKICK_BIND_ADDRESS=0.0.0.0
 ExecStart=/usr/bin/node /opt/sidekick/packages/backend/dist/standalone.js
 Restart=on-failure
 RestartSec=3
@@ -131,7 +134,7 @@ curl -fsS http://127.0.0.1:8080/ >/dev/null
 sudo journalctl -u sidekick -n 50 --no-pager
 ```
 
-Open http://192.168.50.10:8080 on an operator browser. Configure the local Companion host, then add controls and save the panel. The server must be reachable from the operator's network; no Electron or Node installation is needed on tablets.
+Open http://192.168.50.10:8080 on an operator browser if LAN access is enabled and the firewall permits it, or use http://127.0.0.1:8080 on the Sidekick PC itself. Configure the local Companion host, then add controls and save the panel. The server must be reachable from the operator's network; no Electron or Node installation is needed on tablets.
 
 ## 6. Solidcom controller (private project)
 

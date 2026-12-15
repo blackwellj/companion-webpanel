@@ -3,6 +3,8 @@ import { BackendToFrontend, FrontendToBackend } from '@cwp/shared'
 import { useAppStore, selectDirty } from '../store/useAppStore.js'
 import { CLIENT_ID, reloadSettings } from '../api/useSettings'
 import i18n from '../i18n'
+import { sidekickWebSocketUrl } from '../utils/networkUrls'
+import { useSidekickLink } from '../utils/linkStatus'
 
 /**
  * Ein anderes Gerät hat die Settings gespeichert (oder wir waren kurz offline).
@@ -30,9 +32,7 @@ function handleRemoteSettingsChange(): void {
   })
 }
 
-const WS_URL = import.meta.env.DEV
-  ? `ws://${window.location.hostname}:8080`
-  : `ws://${window.location.host}`
+const WS_URL = sidekickWebSocketUrl(window.location.origin)
 
 const RECONNECT_DELAY_MS = 2000
 
@@ -64,10 +64,13 @@ export function useWebSocket(): {
     const state = ws.current?.readyState
     if (state === WebSocket.OPEN || state === WebSocket.CONNECTING) return
 
+    useSidekickLink.setState({ status: 'connecting' })
     const socket = new WebSocket(WS_URL)
     ws.current = socket
 
     socket.onopen = () => {
+      if (ws.current !== socket) return
+      useSidekickLink.setState({ status: 'connected' })
       console.log('[WS] Verbunden mit Backend')
       // Nach einem RE-connect könnten Settings-Änderungen verpasst worden sein → nachladen.
       // (Beim allerersten Connect lädt useSettings ohnehin.)
@@ -80,6 +83,7 @@ export function useWebSocket(): {
     }
 
     socket.onmessage = (event) => {
+      if (ws.current !== socket) return
       try {
         const msg = JSON.parse(event.data as string) as BackendToFrontend
         switch (msg.t) {
@@ -126,6 +130,7 @@ export function useWebSocket(): {
       // Nur null setzen wenn diese Socket noch die aktuelle ist
       if (ws.current === socket) {
         ws.current = null
+        useSidekickLink.setState({ status: 'disconnected' })
         // Alle Sessions als stale markieren — zeigt ⚠ auf Buttons bis reconnect
         markAllSessionsStale()
         reconnectTimer.current = setTimeout(connect, RECONNECT_DELAY_MS)
@@ -141,9 +146,14 @@ export function useWebSocket(): {
     connect()
     return () => {
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current)
-      ws.current?.close()
+      reconnectTimer.current = null
+      const socket = ws.current
+      ws.current = null
+      socket?.close()
+      useSidekickLink.setState({ status: 'disconnected' })
+      markAllSessionsStale()
     }
-  }, [connect])
+  }, [connect, markAllSessionsStale])
 
   const sendPress = useCallback(
     (hostId: string, page: number, row: number, col: number, pressed: boolean) => {

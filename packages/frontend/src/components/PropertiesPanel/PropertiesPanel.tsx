@@ -12,6 +12,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../store/useAppStore'
+import { CompanionMeterProps } from './CompanionMeterProps'
 import { GeometryBlock } from './GeometryBlock'
 import { CanvasSettings } from './CanvasSettings'
 import { CompanionButtonProps } from './CompanionButtonProps'
@@ -239,6 +240,10 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
             </div>
           </>
         )
+      } else if (singleEl.type === 'meter') {
+        specificContent = <>{specificContent}<div style={{ borderTop: '1px solid #2a3344', paddingTop: 12 }}>
+          <CompanionMeterProps key={singleEl.id} element={singleEl} panelId={panel!.id} />
+        </div></>
       } else if (singleEl.type === 'channelStrip') {
         specificContent = (
           <>

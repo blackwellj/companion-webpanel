@@ -10,12 +10,12 @@ import * as net from 'net'
  * Prüft ob ein Port auf 127.0.0.1 frei ist.
  * Versucht kurz zu binden — gibt true zurück wenn erfolgreich.
  */
-export function isPortFree(port: number): Promise<boolean> {
+export function isPortFree(port: number, bindAddress = '127.0.0.1'): Promise<boolean> {
   return new Promise((resolve) => {
     const server = net.createServer()
     server.once('error', () => resolve(false))
     server.once('listening', () => server.close(() => resolve(true)))
-    server.listen(port, '127.0.0.1')
+    server.listen(port, bindAddress)
   })
 }
 
@@ -26,9 +26,11 @@ export function isPortFree(port: number): Promise<boolean> {
 export async function findFreePort(
   startPort: number,
   maxAttempts = 10,
+  bindAddress = '127.0.0.1',
 ): Promise<number | null> {
   for (let i = 0; i < maxAttempts; i++) {
-    if (await isPortFree(startPort + i)) return startPort + i
+    if (startPort + i > 65535) return null
+    if (await isPortFree(startPort + i, bindAddress)) return startPort + i
   }
   return null
 }

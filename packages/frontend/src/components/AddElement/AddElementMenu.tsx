@@ -51,7 +51,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   const settings = useAppStore((s) => s.settings)
   const sessionStatus = useAppStore((s) => s.sessionStatus)
   const menuRef = useRef<HTMLDivElement>(null)
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState<"companionButton" | "meter" | null>(null)
   const [moduleOpen, setModuleOpen] = useState(false)
   const [inputKind,setInputKind] = useState<'fader'|'text'|null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -70,6 +70,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     { type: 'moduleText' as const, label: 'Text input', icon: '▤' },
     { type: 'companionButton' as const,       label: t('addElement.companionButton'), icon: '⊞' },
     { type: 'virtualCompanionDeck' as const,  label: t('addElement.virtualDeck'),     icon: '\u25a6' },
+    { type: 'meter' as const,                 label: 'Companion level meter',     icon: '▂▅▇' },
     { type: 'channelStrip' as const,          label: t('addElement.channelStrip'),    icon: '🎚' },
     { type: 'label' as const,                 label: t('addElement.label'),           icon: 'T' },
     { type: 'shape' as const,                 label: t('addElement.shape'),           icon: '▭' },
@@ -85,7 +86,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     return () => document.removeEventListener('mousedown', handler)
   }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'navigation' | 'health' | 'multiview' | 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'label' | 'shape') => {
+  const handleSelect = (type: 'navigation' | 'health' | 'multiview' | 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'meter' | 'label' | 'shape') => {
     if(type==='navigation'||type==='health'||type==='multiview'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'tool-'+Date.now()+'-'+Math.random(),type:'productionTool',tool:type,text:type==='navigation'?'Pages / banks':type==='health'?'Connections':'Multiview',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:type==='multiview'?640:320,h:type==='multiview'?360:type==='health'?160:70,z:0,feeds:[],columns:2});onClose();return}
     if(type==='streamVideo'||type==='streamChat'||type==='webWidget') {
       const mediaKind=type==='streamVideo'?'video':type==='streamChat'?'chat':'web'
@@ -94,8 +95,8 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     if(type==='nativeChannelStrip'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'strip-'+Date.now()+'-'+Math.random(),type:'nativeChannelStrip',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:180,h:720,z:0,text:'Channel',meterMin:-60,meterMax:0,controls:{}});onClose();return}
     if (type === 'moduleFader' || type === 'moduleText') { setInputKind(type === 'moduleFader' ? 'fader' : 'text'); return }
     if (type === 'moduleItem') { setModuleOpen(true); return }
-    if (type === 'companionButton') {
-      setPickerOpen(true)
+    if (type === 'companionButton' || type === 'meter') {
+      setPickerOpen(type)
       return
     }
     if (type === 'virtualCompanionDeck') {
@@ -111,6 +112,16 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   }
 
   const handlePickerConfirm = (refs: CompanionRef[]) => {
+    if (pickerOpen === "meter") {
+      if (refs.length !== 1) return
+      const [ref] = refs
+      addElement(panelId, {
+        id: crypto.randomUUID(), type: "meter", x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 28, h: 160, z: 0,
+        source: { ref, field: "text", parser: "db" }, style: { min: -60, max: 0, peakHoldMs: 800 },
+      })
+      onClose()
+      return
+    }
     const positions = compactLayout(
       refs.map((r) => ({ row: r.row, col: r.col })),
       canvasPos,
@@ -135,31 +146,34 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     onClose()
   }
 
+  const menuHeight = Math.max(0, Math.min(560, window.innerHeight - 16))
   return (
     <>
       <div
         ref={menuRef}
         style={{
           position: 'fixed',
-          left: screenPos.x,
-          top: screenPos.y,
+          left: Math.max(0, Math.min(screenPos.x, window.innerWidth - 246)),
+          top: Math.max(0, Math.min(screenPos.y, window.innerHeight - menuHeight - 8)),
           background: '#1a2030',
           border: '1px solid #2a3344',
           borderRadius: 8,
           boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
           zIndex: 1000,
           minWidth: 180,
-          overflow: 'hidden',
+          maxHeight: menuHeight,
+          overflowY: 'auto',
           userSelect: 'none',
         }}
       >
         <div style={{ padding: '6px 0' }}>
           {MENU_ITEMS.map(({ type, label, icon }) => (
-            <div
+            <button
+              type="button"
               key={type}
               onClick={() => handleSelect(type)}
               style={{
-                display: 'flex', alignItems: 'center', gap: 10,
+                display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: 'transparent', border: 0, textAlign: 'left',
                 padding: '9px 14px',
                 fontSize: 13, color: '#e9edf2', cursor: 'pointer',
               }}
@@ -168,7 +182,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
             >
               <span style={{ fontSize: 14, color: '#4a9eff', width: 16, textAlign: 'center' }}>{icon}</span>
               {label}
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -191,8 +205,10 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
 
       {pickerOpen && (
         <CompanionButtonPickerDialog
+          singleButton={pickerOpen === "meter"}
+          confirmLabel={pickerOpen === "meter" ? "Add meter" : undefined}
           onConfirm={handlePickerConfirm}
-          onClose={() => { setPickerOpen(false); onClose() }}
+          onClose={() => { setPickerOpen(null); onClose() }}
           initialGridCols={settings?.hosts.find((h) => sessionStatus[h.id] === 'connected')?.gridCols}
           initialGridRows={settings?.hosts.find((h) => sessionStatus[h.id] === 'connected')?.gridRows}
         />

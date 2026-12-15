@@ -17,7 +17,8 @@ async function main() {
   assert.equal((await (await get('/deployed-commit.txt')).text()).trim(), sha)
   const settings = await (await get('/api/settings')).json()
   assert.ok(Array.isArray(settings.panels) && Array.isArray(settings.hosts))
-  const ws = new WebSocket(base.replace(/^http/, 'ws'), { handshakeTimeout: 5000 })
+  const origin = new URL(base).origin
+  const ws = new WebSocket(origin.replace(/^http/, 'ws') + '/ws', { origin, handshakeTimeout: 5000 })
   await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       ws.terminate()

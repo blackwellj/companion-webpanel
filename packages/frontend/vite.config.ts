@@ -3,10 +3,14 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { resolveBuildIdentity } from './buildIdentity.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
+  define: {
+    __SIDEKICK_BUILD__: JSON.stringify(resolveBuildIdentity(path.resolve(__dirname, '../..'))),
+  },
   resolve: {
     alias: {
       // Vite soll shared direkt aus dem TypeScript-Quellcode bundlen
@@ -36,7 +40,8 @@ export default defineConfig({
     port: 5173,
     // Dev-Proxy: WS-Anfragen an Backend weiterleiten
     proxy: {
-      '/api': { target: 'http://localhost:8080' },
+      '/api': { target: 'http://127.0.0.1:8080' },
+      '/ws': { target: 'ws://127.0.0.1:8080', ws: true },
     },
   },
   build: {

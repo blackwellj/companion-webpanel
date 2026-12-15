@@ -34,6 +34,14 @@ import {
   FIT_ZOOM_MAX,
 } from '../utils/deviceView'
 
+type Geometry = Pick<AnyElement, "x" | "y" | "w" | "h">
+type GeometrySnapshot = { panelId: string; elements: Record<string, Geometry> }
+const GEOMETRY_HISTORY_LIMIT = 100
+
+function geometryOf(el: AnyElement): Geometry {
+  return { x: el.x, y: el.y, w: el.w, h: el.h }
+}
+
 type SessionStatus = SessionStatusMessage['status']
 
 /** Kurze Rückmeldung am unteren Bildschirmrand (Speicherfehler, Remote-Änderung, …) */
@@ -60,6 +68,7 @@ export interface AppStore {
    * settings !== savedSettings ⇒ es gibt ungespeicherte Änderungen (siehe selectDirty).
    */
   savedSettings: Settings | null
+  accessRole: 'editor' | 'operator'
   /** Markiert einen Settings-Stand als gespeichert (nach Laden bzw. erfolgreichem POST). */
   markSaved: (s: Settings) => void
 
@@ -157,9 +166,9 @@ export interface AppStore {
 
   updateElement: (panelId: string, elementId: string, patch: Partial<AnyElement>) => void
 
-  _undoSnapshot: Record<string, { x: number; y: number; w: number; h: number; panelId: string }> | null
-  _redoSnapshot: Record<string, { x: number; y: number; w: number; h: number; panelId: string }> | null
-  saveUndoSnapshot: (elementIds: string[]) => void
+  _undoStack: GeometrySnapshot[]
+  _redoStack: GeometrySnapshot[]
+  saveUndoSnapshot: (elementIds: string[], panelId?: string) => void
   undo: () => void
   redo: () => void
 
@@ -212,6 +221,30 @@ export const selectAutoZoom = (s: AppStore): boolean => {
   return effectiveAutoZoom(panel, s.activePanelId ? s.viewPrefs[s.activePanelId] : undefined)
 }
 
+function stepGeometryHistory(
+  state: AppStore, from: "_undoStack" | "_redoStack", to: "_redoStack" | "_undoStack",
+): Partial<AppStore> {
+  const { settings, activePanelId } = state
+  const index = state[from].map(entry => entry.panelId).lastIndexOf(activePanelId ?? "")
+  if (!settings || index === -1) return state
+  const snapshot = state[from][index]
+  const inverse = new Map<string, Geometry>()
+  const panels = settings.panels.map(panel => panel.id !== snapshot.panelId ? panel : {
+    ...panel, elements: panel.elements.map(el => {
+      if (el.locked || !Object.prototype.hasOwnProperty.call(snapshot.elements, el.id)) return el
+      inverse.set(el.id, geometryOf(el))
+      return { ...el, ...snapshot.elements[el.id] }
+    }),
+  })
+  const remainder = state[from].filter((_, idx) => idx !== index)
+  if (!inverse.size) return { [from]: remainder }
+  return {
+    [from]: remainder,
+    [to]: [...state[to].slice(1 - GEOMETRY_HISTORY_LIMIT), { panelId: snapshot.panelId, elements: Object.fromEntries(inverse) }],
+    settings: { ...settings, panels },
+  }
+}
+
 let toastCounter = 0
 
 export const useAppStore = create<AppStore>((set, get) => ({
@@ -219,6 +252,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   settings: null,
   activePanelId: null,
   savedSettings: null,
+  accessRole: 'editor',
 
   setSettings: (settings) => {
     const prevActive = get().activePanelId
@@ -268,8 +302,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   // ─── Mode ─────────────────────────────────────────────────────────────────
   mode: 'view',
   // Show-Lock: Wechsel in den Edit-Mode wird ignoriert solange gesperrt
-  setMode: (mode) => set((s) => (s.locked && mode === 'edit' ? s : { mode })),
-  toggleMode: () => set((s) => (s.locked ? s : { mode: s.mode === 'view' ? 'edit' : 'view' })),
+  setMode: (mode) => set((s) => ((s.locked || s.accessRole === 'operator') && mode === 'edit' ? s : { mode })),
+  toggleMode: () => set((s) => (s.locked || s.accessRole === 'operator' ? s : { mode: s.mode === 'view' ? 'edit' : 'view' })),
 
   // ─── Buttons ──────────────────────────────────────────────────────────────
   buttons: {},
@@ -558,7 +592,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
               : {
                   ...p,
                   elements: p.elements.map((el) =>
-                    el.id !== elementId ? el : { ...el, ...patch },
+                    el.id !== elementId || el.locked ? el : { ...el, ...patch },
                   ),
                 },
           ),
@@ -578,7 +612,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
               : {
                   ...p,
                   elements: p.elements.map((el) =>
-                    el.id !== elementId ? el : { ...el, ...patch } as AnyElement,
+                    el.id !== elementId ? el : el.locked
+                      ? (patch.locked === false ? { ...el, locked: false } : el)
+                      : { ...el, ...patch } as AnyElement,
                   ),
                 },
           ),
@@ -586,72 +622,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
     }),
 
-  _undoSnapshot: null,
-  _redoSnapshot: null,
+  _undoStack: [],
+  _redoStack: [],
 
-  saveUndoSnapshot: (elementIds) =>
+  saveUndoSnapshot: (elementIds, panelId) =>
     set((s) => {
-      if (!s.settings) return s
-      const snapshot: Record<string, { x: number; y: number; w: number; h: number; panelId: string }> = {}
-      for (const panel of s.settings.panels) {
-        for (const el of panel.elements) {
-          if (elementIds.includes(el.id)) {
-            snapshot[el.id] = { x: el.x, y: el.y, w: el.w, h: el.h, panelId: panel.id }
-          }
-        }
-      }
-      return { _undoSnapshot: snapshot, _redoSnapshot: null } as any
-    }),
-
-  undo: () =>
-    set((s: any) => {
-      const snap = s._undoSnapshot
-      if (!s.settings || !snap) return s
-      const redoSnap: typeof snap = {}
-      for (const panel of s.settings.panels) {
-        for (const el of panel.elements) {
-          if (snap[el.id]) {
-            redoSnap[el.id] = { x: el.x, y: el.y, w: el.w, h: el.h, panelId: panel.id }
-          }
-        }
-      }
+      const panel = s.settings?.panels.find(p => p.id === (panelId ?? s.activePanelId))
+      if (!panel) return s
+      const wanted = new Set(elementIds)
+      const entries = panel.elements.filter(el => wanted.has(el.id) && !el.locked).map(el => [el.id, geometryOf(el)] as const)
+      if (entries.length === 0) return s
       return {
-        _redoSnapshot: redoSnap,
-        _undoSnapshot: null,
-        settings: {
-          ...s.settings,
-          panels: s.settings.panels.map((p: any) => ({
-            ...p,
-            elements: p.elements.map((el: any) =>
-              snap[el.id]
-                ? { ...el, x: snap[el.id].x, y: snap[el.id].y, w: snap[el.id].w, h: snap[el.id].h }
-                : el,
-            ),
-          })),
-        },
+        _undoStack: [...s._undoStack.slice(1 - GEOMETRY_HISTORY_LIMIT), { panelId: panel.id, elements: Object.fromEntries(entries) }],
+        _redoStack: [],
       }
     }),
 
-  redo: () =>
-    set((s: any) => {
-      const snap = s._redoSnapshot
-      if (!s.settings || !snap) return s
-      return {
-        _undoSnapshot: null,
-        _redoSnapshot: null,
-        settings: {
-          ...s.settings,
-          panels: s.settings.panels.map((p: any) => ({
-            ...p,
-            elements: p.elements.map((el: any) =>
-              snap[el.id]
-                ? { ...el, x: snap[el.id].x, y: snap[el.id].y, w: snap[el.id].w, h: snap[el.id].h }
-                : el,
-            ),
-          })),
-        },
-      }
-    }),
+  undo: () => set(s => stepGeometryHistory(s, "_undoStack", "_redoStack")),
+  redo: () => set(s => stepGeometryHistory(s, "_redoStack", "_undoStack")),
 
   duplicateElements: (panelId, ids) =>
     set((s) => {
@@ -661,7 +649,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         if (p.id !== panelId) return p
         const copies: typeof p.elements = []
         for (const el of p.elements) {
-          if (ids.includes(el.id)) {
+          if (ids.includes(el.id) && !el.locked) {
             const copy = { ...el, id: crypto.randomUUID(), x: el.x + 75, y: el.y + 75 }
             copies.push(copy)
             newIds.push(copy.id)
@@ -669,12 +657,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
         }
         return { ...p, elements: [...p.elements, ...copies] }
       })
-      return { settings: { ...s.settings, panels }, selectedIds: new Set(newIds) }
+      return newIds.length ? { settings: { ...s.settings, panels }, selectedIds: new Set(newIds) } : s
     }),
 
   deleteElements: (panelId, ids) =>
     set((s) => {
       if (!s.settings) return s
+      if (!s.settings.panels.find(p => p.id === panelId)?.elements.some(el => !el.locked && ids.includes(el.id))) return s
       return {
         selectedIds: new Set(),
         settings: {
@@ -682,7 +671,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
           panels: s.settings.panels.map((p) =>
             p.id !== panelId
               ? p
-              : { ...p, elements: p.elements.filter((el) => !ids.includes(el.id)) },
+              : { ...p, elements: p.elements.filter((el) => el.locked || !ids.includes(el.id)) },
           ),
         },
       }
@@ -722,7 +711,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             p.id !== panelId ? p : {
               ...p,
               elements: p.elements.map((el) =>
-                idSet.has(el.id) ? { ...el, layer } : el,
+                idSet.has(el.id) && !el.locked ? { ...el, layer } : el,
               ),
             },
           ),
@@ -736,12 +725,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const panel = s.settings.panels.find((p) => p.id === panelId)
       if (!panel) return s
       const el = panel.elements.find((e) => e.id === elementId)
-      if (!el) return s
+      if (!el || el.locked) return s
       const elLayer = el.layer ?? defaultLayerFor(el.type)
       const currentZ = el.z ?? 0
       // Only swap with elements in the same layer
       const above = panel.elements
-        .filter((e) => e.id !== elementId && (e.layer ?? defaultLayerFor(e.type)) === elLayer && (e.z ?? 0) > currentZ)
+        .filter((e) => e.id !== elementId && !e.locked && (e.layer ?? defaultLayerFor(e.type)) === elLayer && (e.z ?? 0) > currentZ)
         .sort((a, b) => (a.z ?? 0) - (b.z ?? 0))[0]
       if (!above) return s
       const aboveZ = above.z ?? 0
@@ -768,12 +757,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const panel = s.settings.panels.find((p) => p.id === panelId)
       if (!panel) return s
       const el = panel.elements.find((e) => e.id === elementId)
-      if (!el) return s
+      if (!el || el.locked) return s
       const elLayer = el.layer ?? defaultLayerFor(el.type)
       const currentZ = el.z ?? 0
       // Only swap with elements in the same layer
       const below = panel.elements
-        .filter((e) => e.id !== elementId && (e.layer ?? defaultLayerFor(e.type)) === elLayer && (e.z ?? 0) < currentZ)
+        .filter((e) => e.id !== elementId && !e.locked && (e.layer ?? defaultLayerFor(e.type)) === elLayer && (e.z ?? 0) < currentZ)
         .sort((a, b) => (b.z ?? 0) - (a.z ?? 0))[0]
       if (!below) return s
       const belowZ = below.z ?? 0
@@ -818,7 +807,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const updates: Record<string, Partial<AnyElement>> = {}
     for (const id of targetIds) {
       const el = panel.elements.find((e) => e.id === id)
-      if (!el || el.type !== copiedStyle.type) continue
+      if (!el || el.locked || el.type !== copiedStyle.type) continue
       const patch: Record<string, unknown> = { w: copiedStyle.w, h: copiedStyle.h }
       if (el.type === 'companionButton' || el.type === 'virtualCompanionDeck') {
         patch.render = { ...(el as any).render, ...copiedStyle.payload }

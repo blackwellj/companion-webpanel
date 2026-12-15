@@ -1,3 +1,4 @@
+import { SidekickLinkBadge } from './SidekickLinkBadge'
 /**
  * Toolbar.tsx
  *
@@ -150,6 +151,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
   const autoZoom = useAppStore(selectAutoZoom)
   const dirty = useAppStore(selectDirty)
   const locked = useAppStore((s) => s.locked)
+  const operator = useAppStore(s => s.accessRole === 'operator')
   const setLocked = useAppStore((s) => s.setLocked)
   const setKiosk = useAppStore((s) => s.setKiosk)
   // Rückmeldung am Save-Button: grün = gespeichert, rot = fehlgeschlagen
@@ -440,8 +442,8 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
       <button
         style={{ ...modeButtonStyle(mode === 'edit'), ...(locked ? { opacity: 0.4, cursor: 'not-allowed' } : {}) }}
         onClick={() => mode !== 'edit' && onToggleMode()}
-        disabled={locked}
-        title={locked ? t('toolbar.editLocked') : t('toolbar.editMode')}
+        disabled={locked || operator}
+        title={operator ? 'Operator access: only editors can change this panel' : locked ? t('toolbar.editLocked') : t('toolbar.editMode')}
       >
         {t('toolbar.editMode')}
       </button>
@@ -524,6 +526,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
       {/* Host Status Dots — nur Hosts mit showInToolbar !== false.
           Das Zahnrad steht bewusst immer da sobald es Hosts gibt: früher verschwand es,
           wenn alle Hosts showInToolbar=false hatten — die Host-Verwaltung war dann unerreichbar. */}
+      <SidekickLinkBadge />
       {hosts.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           {hosts.filter(h => h.showInToolbar !== false).map((host) => {
@@ -533,7 +536,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
             const tooltip = [
               host.name,
               `${host.host}:${host.satellite.wsPort}`,
-              statusLabel(status, t),
+              `Companion Satellite: ${statusLabel(status, t)} (equipment not verified)`,
               info ? `Companion ${info.companionVersion}` : '',
               info ? `API ${info.apiVersion}` : '',
               host.notes ? `${t('toolbar.notes')}: ${host.notes}` : '',
@@ -571,6 +574,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
           <button
             style={{ ...modeButtonStyle(false), width: 36, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             onClick={onOpenHostManager}
+            disabled={operator}
             title={t('toolbar.manageHosts')}
           >
             <span className="material-icons" style={{ fontSize: 18 }}>settings</span>
@@ -578,7 +582,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
         </div>
       )}
 
-      {hosts.length === 0 && (
+      {hosts.length === 0 && !operator && (
         <button
           style={{ ...modeButtonStyle(false), fontSize: 12, color: '#ff8a3d', borderColor: '#ff8a3d' }}
           onClick={onOpenHostManager}

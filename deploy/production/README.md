@@ -13,7 +13,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Companion: http://localhost:8000; Sidekick: http://localhost:8080. In Companion enable HTTP API and Satellite API subscriptions. Sidekick creates its initial settings once, targeting the Compose service name companion. Existing data is preserved. For LAN operation set BIND_ADDRESS to the host LAN address or 0.0.0.0 on an isolated trusted LAN. Do not expose these control ports to the public internet.
+Companion: http://localhost:8000; Sidekick: http://localhost:8080. In Companion enable HTTP API and Satellite API subscriptions. Sidekick creates its initial settings once, targeting the Compose service name companion. Existing data is preserved. For LAN operation set BIND_ADDRESS to the host LAN address or 0.0.0.0 on an isolated trusted LAN. Do not expose these control ports to the public internet. The Sidekick image enables binding inside the container so host mappings work; keep host publication on loopback unless you deliberately need a trusted LAN. The container does not advertise its bridge address as a tablet link. Open Sidekick at its actual host or HTTPS proxy address and use Device Links from there. An HTTPS proxy must preserve the original Host and pass WebSocket upgrades for /ws.
 
 ## Solidcom
 

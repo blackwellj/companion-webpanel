@@ -17,12 +17,11 @@ import type { CompanionRef } from '@cwp/shared'
 import { NumericInput } from '../PropertiesPanel/NumericInput'
 import { buildRangeSelection, isConfiguredButton, selectedCellsToRefs } from '../../utils/pickerUtils'
 
-const BACKEND_BASE = import.meta.env.DEV ? `http://${window.location.hostname}:8080` : ''
-
 interface Props {
   onConfirm: (refs: CompanionRef[]) => void
   onClose: () => void
   confirmLabel?: string
+  singleButton?: boolean
   /** Vorauswahl beim Öffnen — row/col markiert den aktuell konfigurierten Button */
   initialRef?: { hostId?: string; page?: number; row?: number; col?: number }
   /** Set von "row:col"-Keys die bereits im Panel vorhanden sind (gleiche hostId + page) */
@@ -92,7 +91,7 @@ function saveLastPage(hostId: string, page: number): void {
 
 export function CompanionButtonPickerDialog({
   onConfirm, onClose, confirmLabel, initialRef, usedCells, alignSide, panelWidth = 320,
-  initialGridCols, initialGridRows,
+  initialGridCols, initialGridRows, singleButton = false,
 }: Props) {
   const { t } = useTranslation()
   const settings = useAppStore((s) => s.settings)
@@ -133,7 +132,7 @@ export function CompanionButtonPickerDialog({
   useEffect(() => {
     if (!hostId) return
     let cancelled = false
-    fetch(`${BACKEND_BASE}/api/page-names?hostId=${encodeURIComponent(hostId)}`)
+    fetch(`/api/page-names?hostId=${encodeURIComponent(hostId)}`)
       .then((r) => r.json())
       .then(({ names }) => {
         if (!cancelled && names) setRemotePageNames(names)
@@ -156,7 +155,7 @@ export function CompanionButtonPickerDialog({
     // Alte Preview entfernen falls vorhanden
     if (activePreview.current) {
       const { hostId: oldHost, page: oldPage } = activePreview.current
-      fetch(`${BACKEND_BASE}/api/preview-page?hostId=${encodeURIComponent(oldHost)}&page=${oldPage}`, {
+      fetch(`/api/preview-page?hostId=${encodeURIComponent(oldHost)}&page=${oldPage}`, {
         method: 'DELETE',
       }).catch(() => {})
       activePreview.current = null
@@ -164,7 +163,7 @@ export function CompanionButtonPickerDialog({
 
     setLoadingPreview(true)
     try {
-      await fetch(`${BACKEND_BASE}/api/preview-page`, {
+      await fetch(`/api/preview-page`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hostId: hId, page, keysPerRow: kpr, rows: r }),
@@ -185,7 +184,7 @@ export function CompanionButtonPickerDialog({
     return () => {
       if (activePreview.current) {
         const { hostId: h, page: p } = activePreview.current
-        fetch(`${BACKEND_BASE}/api/preview-page?hostId=${encodeURIComponent(h)}&page=${p}`, {
+        fetch(`/api/preview-page?hostId=${encodeURIComponent(h)}&page=${p}`, {
           method: 'DELETE',
         }).catch(() => {})
         activePreview.current = null
@@ -222,6 +221,11 @@ export function CompanionButtonPickerDialog({
   const handleCellClick = useCallback((row: number, col: number, e: React.MouseEvent) => {
     const key = `${row}:${col}`
 
+    if (singleButton) {
+      setSelectedCells(new Set([key]))
+      return
+    }
+
     if (e.shiftKey && lastClickedCell.current) {
       // Rectangular range — add to existing selection, don't update lastClickedCell
       const range = buildRangeSelection(lastClickedCell.current, { row, col })
@@ -248,19 +252,23 @@ export function CompanionButtonPickerDialog({
     // Plain click — select only this cell
     setSelectedCells(new Set([key]))
     lastClickedCell.current = { row, col }
-  }, [])
+  }, [singleButton])
 
   const configuredCells = useMemo(() => {
     return gridCells.filter(({ bgColor, text }) => isConfiguredButton(bgColor, text))
   }, [gridCells])
 
+  const sourceAvailable = connectedHosts.some(h => h.id === hostId)
+  const validSelection = selectedCellsToRefs(selectedCells, hostId, pageNum)
+    .filter(ref => ref.row >= 0 && ref.row < rows && ref.col >= 0 && ref.col < keysPerRow)
+  const canConfirm = sourceAvailable && validSelection.length > 0 && (!singleButton || validSelection.length === 1)
   const handleConfirm = () => {
-    if (selectedCells.size === 0) return
-    onConfirm(selectedCellsToRefs(selectedCells, hostId, pageNum))
+    if (!canConfirm) return
+    onConfirm(validSelection)
   }
 
   const handleInsertPage = () => {
-    if (configuredCells.length === 0) return
+    if (!sourceAvailable || configuredCells.length === 0 || singleButton) return
     const refs: CompanionRef[] = [...configuredCells]
       .sort((a, b) => a.row !== b.row ? a.row - b.row : a.col - b.col)
       .map(({ row, col }) => ({ hostId, page: pageNum, row, col }))
@@ -274,6 +282,7 @@ export function CompanionButtonPickerDialog({
     <div style={overlayStyle(alignSide, panelWidth)} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div style={DIALOG}>
         <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 16 }}>{t('addElement.pickerTitle')}</div>
+        {singleButton && <p style={{ color: '#a5afbe', fontSize: 12 }}>Choose one button whose text displays the audio level in dB.</p>}
 
         {connectedHosts.length === 0 ? (
           <div style={{ color: '#8896aa', fontSize: 13, textAlign: 'center', padding: '20px 0' }}>
@@ -362,15 +371,18 @@ export function CompanionButtonPickerDialog({
                   const key = `${row}:${col}`
                   const isSelected = selectedCells.has(key)
                   const isCurrent = initialRef?.row === row && initialRef?.col === col
+                    && (initialRef.hostId === undefined || initialRef.hostId === hostId)
+                    && (initialRef.page === undefined || initialRef.page === pageNum)
                   const isUsed = !isCurrent && (usedCells?.has(key) ?? false)
                   const borderColor = isSelected ? '#4a9eff' : isCurrent ? '#f59e0b' : '1px solid #2a3344'
                   return (
-                    <div
+                    <button
+                      type="button" aria-pressed={isSelected}
                       key={key}
                       onClick={(e) => handleCellClick(row, col, e)}
                       title={`R${row} / C${col}`}
                       style={{
-                        width: cellSize, height: cellSize,
+                        width: cellSize, height: cellSize, padding: 0,
                         background: bgColor ?? '#1a2030',
                         border: isSelected || isCurrent ? `2px solid ${borderColor}` : '1px solid #2a3344',
                         borderRadius: 4,
@@ -396,7 +408,7 @@ export function CompanionButtonPickerDialog({
                           pointerEvents: 'none',
                         }}>✓</span>
                       )}
-                    </div>
+                    </button>
                   )
                 })}
               </div>
@@ -435,7 +447,7 @@ export function CompanionButtonPickerDialog({
           >
             {t('addElement.cancel')}
           </button>
-          <button
+          {!singleButton && <button
             onClick={handleInsertPage}
             disabled={configuredCells.length === 0}
             title={configuredCells.length === 0 ? t('addElement.noConfiguredButtons') : undefined}
@@ -447,15 +459,15 @@ export function CompanionButtonPickerDialog({
             }}
           >
             {t('addElement.insertPage')}
-          </button>
+          </button>}
           <button
             onClick={handleConfirm}
-            disabled={selectedCells.size === 0}
+            disabled={!canConfirm}
             style={{
               padding: '7px 16px', borderRadius: 6, border: '1px solid #4a9eff',
-              background: selectedCells.size > 0 ? 'rgba(74,158,255,0.15)' : '#1a2030',
-              color: selectedCells.size > 0 ? '#4a9eff' : '#4a5568',
-              fontSize: 13, cursor: selectedCells.size > 0 ? 'pointer' : 'not-allowed',
+              background: canConfirm ? 'rgba(74,158,255,0.15)' : '#1a2030',
+              color: canConfirm ? '#4a9eff' : '#4a5568',
+              fontSize: 13, cursor: canConfirm ? 'pointer' : 'not-allowed',
               fontWeight: 600,
             }}
           >

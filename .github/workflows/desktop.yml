@@ -8,6 +8,7 @@ on:
       - 'packages/**'
       - 'package*.json'
       - 'electron-builder.yml'
+      - 'scripts/*release*.mjs'
       - '.github/workflows/desktop.yml'
 
 permissions:
@@ -39,12 +40,16 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Record source revision and version
+        run: node scripts/write-release-identity.mjs build
       - run: npm run build:electron
       - run: npm run test --workspaces --if-present
       - name: Include application licence
         run: node -e "require('fs').copyFileSync('LICENSE','packages/electron/LICENSE')"
       - name: Package unsigned candidate
         run: npx --no-install electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never
+      - name: Include build identity
+        run: node -e "require('fs').copyFileSync('build/BUILD-IDENTITY.json','release/BUILD-IDENTITY.json')"
       - name: Record artifact checksums
         run: node scripts/release-checksums.mjs release
       - uses: actions/upload-artifact@v4
@@ -55,3 +60,4 @@ jobs:
             release/*.exe
             release/*.dmg
             release/SHA256SUMS.txt
+            release/BUILD-IDENTITY.json

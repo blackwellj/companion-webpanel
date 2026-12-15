@@ -12,6 +12,8 @@ import { DiscoveryService } from './discovery/DiscoveryService'
 
 // LAN-Adressen dieses Rechners — auch vom Electron-Startfenster genutzt
 export { getLanAddresses } from './server/netInfo'
+export { getAdvertisedLanAddresses, getNetworkAccess } from './server/networkAccess'
+export { readSettingsFile, writeSettingsFile } from './server/settingsFiles'
 
 // ─── createBackend() Factory ───────────────────────────────────────────────
 
@@ -56,13 +58,13 @@ export async function createBackend(
   })
 
   manager = new HostManager(store, clientServer, onStatusChange)
+  await clientServer.ready()
   manager.start(settings)
 
   return {
     stop: async () => {
       discovery.stop()
-      await manager.stop()
-      await clientServer.close()
+      try { await clientServer.close() } finally { await manager.stop() }
     },
   }
 }

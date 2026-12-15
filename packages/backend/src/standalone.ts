@@ -9,10 +9,9 @@
  *  SERVE_FRONTEND  Serve the built PWA from the backend when set to 1
  *  CLIENT_WS_PORT  Port für Frontend-WS und HTTP-API (default: 8080)
  */
-import * as fs from 'fs'
 import * as path from 'path'
-import { Settings } from '@cwp/shared'
 import { createBackend } from './index'
+import { readSettingsFile } from './server/settingsFiles'
 
 const SETTINGS_PATH =
   process.env.SETTINGS_PATH ??
@@ -20,28 +19,8 @@ const SETTINGS_PATH =
 
 const CLIENT_WS_PORT = parseInt(process.env.CLIENT_WS_PORT ?? '8080', 10)
 
-function loadSettings(): Settings {
-  let raw: string
-  try {
-    raw = fs.readFileSync(SETTINGS_PATH, 'utf8')
-  } catch {
-    console.error(`[Boot] Settings-Datei nicht gefunden: ${SETTINGS_PATH}`)
-    console.error('[Boot] Erstelle CompanionWebpannelSettings.json im Projekt-Root.')
-    process.exit(1)
-  }
-
-  const settings = JSON.parse(raw!) as Settings
-  const expectedVersion: Settings['version'] = '1.8.0'
-  if (settings.version !== expectedVersion) {
-    console.warn(`[Boot] Unbekannte Settings-Version: ${settings.version} (erwartet: ${expectedVersion})`)
-  }
-
-  console.log(`[Boot] Settings geladen: ${settings.hosts.length} Host(s), ${settings.panels.length} Panel(s)`)
-  return settings
-}
-
 async function main(): Promise<void> {
-  const settings = loadSettings()
+  const settings = readSettingsFile(SETTINGS_PATH)
 
   const staticDir = process.env.SERVE_FRONTEND === '1'
     ? path.resolve(__dirname, '../../frontend/dist')

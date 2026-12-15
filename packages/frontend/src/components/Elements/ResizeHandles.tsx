@@ -22,7 +22,7 @@ interface ResizeState {
   startX: number
   startY: number
   startGeometry: { x: number; y: number; w: number; h: number }
-  snapshotSaved: boolean
+  moved: boolean
 }
 
 interface Props {
@@ -67,17 +67,15 @@ export function ResizeHandles({ element, panelId }: Props) {
       startX: e.clientX,
       startY: e.clientY,
       startGeometry: { x: element.x, y: element.y, w: element.w, h: element.h },
-      snapshotSaved: false,
+      moved: false,
     }
   }, [element])
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const state = resizeState.current
     if (!state || e.buttons === 0) return
-    if (!state.snapshotSaved) {
-      saveUndoSnapshot([element.id])
-      state.snapshotSaved = true
-    }
+    state.moved ||= e.clientX !== state.startX || e.clientY !== state.startY
+    if (!state.moved) return
     const panel = useAppStore.getState().getActivePanel()
     const currentZoom = useAppStore.getState().getZoom()
     const dx = (e.clientX - state.startX) / currentZoom
@@ -85,14 +83,16 @@ export function ResizeHandles({ element, panelId }: Props) {
     const minSize = MIN_SIZE[element.type] ?? 8
     let newGeo = applyResizeDelta(state.startGeometry, state.handleId, dx, dy, minSize)
     if (panel?.grid?.snap ?? true) {
-      newGeo = snapResizeGeo(newGeo, state.handleId, (panel?.grid?.size ?? 40) / 4, minSize)
+      newGeo = snapResizeGeo(newGeo, state.handleId, panel?.grid?.size ?? 40, minSize)
     }
     applyVisual(newGeo)
-  }, [element, saveUndoSnapshot, applyVisual])
+  }, [element, applyVisual])
 
   const onPointerUp = useCallback((e: React.PointerEvent) => {
     const state = resizeState.current
     if (!state) return
+    resizeState.current = null
+    if (!state.moved && e.clientX === state.startX && e.clientY === state.startY) return
     const panel = useAppStore.getState().getActivePanel()
     const currentZoom = useAppStore.getState().getZoom()
     const dx = (e.clientX - state.startX) / currentZoom
@@ -100,11 +100,23 @@ export function ResizeHandles({ element, panelId }: Props) {
     const minSize = MIN_SIZE[element.type] ?? 8
     let newGeo = applyResizeDelta(state.startGeometry, state.handleId, dx, dy, minSize)
     if (panel?.grid?.snap ?? true) {
-      newGeo = snapResizeGeo(newGeo, state.handleId, (panel?.grid?.size ?? 40) / 4, minSize)
+      newGeo = snapResizeGeo(newGeo, state.handleId, panel?.grid?.size ?? 40, minSize)
     }
+    const { x, y, w, h } = state.startGeometry
+    if (x === newGeo.x && y === newGeo.y && w === newGeo.w && h === newGeo.h) {
+      applyVisual(state.startGeometry)
+      return
+    }
+    saveUndoSnapshot([element.id], panelId)
     updateElementGeometry(panelId, element.id, newGeo)
+  }, [element, panelId, updateElementGeometry, saveUndoSnapshot, applyVisual])
+
+  const cancelResize = useCallback(() => {
+    const state = resizeState.current
+    if (!state) return
     resizeState.current = null
-  }, [element, panelId, updateElementGeometry])
+    applyVisual(state.startGeometry)
+  }, [applyVisual])
 
   const handleStyle: React.CSSProperties = {
     position: 'absolute',
@@ -126,6 +138,8 @@ export function ResizeHandles({ element, panelId }: Props) {
           onPointerDown={(e) => onPointerDown(e, id)}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onPointerCancel={cancelResize}
+          onLostPointerCapture={cancelResize}
         />
       ))}
     </div>

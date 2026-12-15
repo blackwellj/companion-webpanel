@@ -11,6 +11,7 @@ export function MediaWidget({ element, mode, contained = false }: {
   const shared = useLiveVariable(element.urlVariable, live, 1800)
   const event = useLiveVariable(element.externalEventVariable, live, 1800)
   const { src, openUrl, configured, isVenuePage } = mediaWidgetSource(element, shared, event, window.location.origin)
+  const framed = Boolean(src) && !(element.mediaKind === 'video' && element.source === 'direct')
   const [revision, setRevision] = useState(0)
   const actions = live && <>
     {src && <button type="button" aria-label="Reload source" onClick={() => setRevision(n => n + 1)}>Reload</button>}
@@ -32,9 +33,6 @@ export function MediaWidget({ element, mode, contained = false }: {
       <strong style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{element.text}</strong>
       {actions}
     </div>}
-    {live && isVenuePage && src && <p style={{ fontSize: 11, padding: '4px 8px', background: '#172636' }}>
-      Venue.fan event page. Open it in your browser if chat needs sign-in or does not appear here.
-    </p>}
     {!live || !src ? <div style={{ flex: 1, display: 'grid', placeItems: 'center', textAlign: 'center', padding: 12, color: '#a7b5c7' }}>
       <div><strong>{element.text}</strong><p style={{ fontSize: 11, marginTop: 5 }}>
         {!live ? 'Source loads in View Mode.'
@@ -43,6 +41,10 @@ export function MediaWidget({ element, mode, contained = false }: {
           : element.emptyMessage ?? 'Set the source URL in Properties.'}
       </p></div>
     </div> : <MediaContent key={revision + ':' + src} src={src} element={element} />}
+    {live && framed && <p style={{ fontSize: 11, margin: 0, padding: '4px 8px', background: '#172636' }}>
+      {isVenuePage ? 'Venue.fan chat may require sign-in. ' : ''}
+      Blank or refused to connect? This site may block embedding.{openUrl && ' Use Open in browser to view it directly.'}
+    </p>}
     {element.showHeader === false && live && <div style={{ minHeight: 20, fontSize: 11, display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '2px 6px' }}>
       {actions}
     </div>}

@@ -7,6 +7,19 @@ export type HandleId = 'tl' | 'tc' | 'tr' | 'ml' | 'mr' | 'bl' | 'bc' | 'br'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
+/** Dynamic panels fill the viewport at any zoom and expose their widget extents. */
+export function dynamicCanvasSize(viewport: { width: number; height: number }, zoom: number, elements: Rect[]) {
+  const bounds = elements.reduce((box, el) => ({
+    left: Math.min(box.left, el.x), top: Math.min(box.top, el.y),
+    right: Math.max(box.right, el.x + el.w), bottom: Math.max(box.bottom, el.y + el.h),
+  }), { left: 0, top: 0, right: 0, bottom: 0 })
+  return {
+    x: bounds.left, y: bounds.top,
+    width: Math.max(viewport.width / zoom, bounds.right - bounds.left),
+    height: Math.max(viewport.height / zoom, bounds.bottom - bounds.top),
+  }
+}
+
 /** Stellt sicher dass value >= min */
 export function clampMin(value: number, min: number): number {
   return Math.max(value, min)
@@ -61,13 +74,13 @@ export function snapResizeGeo(geo: Rect, handle: HandleId, gridSize: number, min
   const bottom = y + h
 
   if (handle === 'tl' || handle === 'ml' || handle === 'bl') {
-    const sx = snap(x); w = Math.max(minSize, right - sx); x = sx
+    x = Math.min(snap(x), right - minSize); w = right - x
   }
   if (handle === 'tr' || handle === 'mr' || handle === 'br') {
     w = Math.max(minSize, snap(right) - x)
   }
   if (handle === 'tl' || handle === 'tc' || handle === 'tr') {
-    const sy = snap(y); h = Math.max(minSize, bottom - sy); y = sy
+    y = Math.min(snap(y), bottom - minSize); h = bottom - y
   }
   if (handle === 'bl' || handle === 'bc' || handle === 'br') {
     h = Math.max(minSize, snap(bottom) - y)

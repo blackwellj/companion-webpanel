@@ -152,6 +152,20 @@ export function CanvasSettings({ panel, panelId }: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={lbl}>{t('propertiesPanel.canvasSettings')}</div>
 
+      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+        <input
+          type="checkbox"
+          checked={panel.grid?.enabled ?? true}
+          onChange={e => {
+            if (!settings) return
+            const enabled = e.currentTarget.checked
+            setSettings({ ...settings, panels: settings.panels.map(p => p.id === panelId
+              ? { ...p, grid: { ...(p.grid ?? { size: 40, snap: true }), enabled } } : p) })
+          }}
+        />
+        Show grid
+      </label>
+
       {/* Size preset */}
       <div>
         <div style={lbl}>{t('propertiesPanel.size')}</div>

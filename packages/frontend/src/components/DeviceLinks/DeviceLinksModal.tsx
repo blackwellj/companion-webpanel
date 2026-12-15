@@ -19,9 +19,8 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../store/useAppStore'
 import { AVAILABLE_LANGUAGES } from '../../i18n'
 import { buildDeviceUrl, isLoopbackHost } from '../../utils/deviceView'
+import { deviceLinkOrigins } from '../../utils/networkUrls'
 
-// Im Dev-Modus läuft das Backend auf :8080, das Frontend auf dem Vite-Port
-const BACKEND_BASE = import.meta.env.DEV ? `http://${window.location.hostname}:8080` : ''
 
 interface Props {
   onClose: () => void
@@ -80,18 +79,13 @@ export function DeviceLinksModal({ onClose }: Props) {
 
   useEffect(() => {
     let cancelled = false
-    fetch(`${BACKEND_BASE}/api/server-info`)
-      .then((r) => r.json())
-      .then((info: { addresses?: string[] }) => {
+    fetch('/api/server-info')
+      .then((r) => { if (!r.ok) throw new Error('Server info unavailable'); return r.json() })
+      .then((info: { port?: number; addresses?: string[] }) => {
         if (cancelled) return
-        // Port des Frontends verwenden (im Electron-/Release-Betrieb = Backend-Port)
-        const port = window.location.port ? `:${window.location.port}` : ''
-        const lan = (info.addresses ?? []).map((a) => `${window.location.protocol}//${a}${port}`)
-        const all = [...new Set([...lan, currentOrigin])]
+        const all = deviceLinkOrigins(currentOrigin, info, import.meta.env.DEV)
         setOrigins(all)
-        // Wird die Seite über localhost bedient, ist die erste Netzwerk-Adresse der
-        // sinnvollere Vorschlag — der Link ist ja für ein ANDERES Gerät gedacht.
-        if (isLoopbackHost(window.location.hostname) && lan.length > 0) setOrigin(lan[0])
+        setOrigin(all[0])
       })
       .catch(() => { /* ohne Backend-Info bleibt die aktuelle Adresse die einzige Option */ })
     return () => { cancelled = true }

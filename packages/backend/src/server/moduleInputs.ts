@@ -3,7 +3,7 @@ import type { ModuleInputElement, ModuleActionBinding } from '@cwp/shared'
 import { validateBinding, type CompanionRpc } from './moduleActions'
 
 export function inputValue(element: ModuleInputElement, value: unknown): string | number {
-  if (!validateBinding(element.action) || !Object.hasOwn(element.action.options, element.parameter)) throw new Error('Invalid action parameter')
+  if (!validateBinding(element.action) || !Object.prototype.hasOwnProperty.call(element.action.options, element.parameter)) throw new Error('Invalid action parameter')
   if (element.inputKind === 'text') {
     if (typeof value !== 'string' || value.length > 2048) throw new Error('Invalid text value')
     return value
@@ -65,7 +65,10 @@ export async function dispatchInput(rpc:CompanionRpc, element:ModuleInputElement
   }
   // create is idempotent only in the sense that an existing variable is not overwritten.
   // setCurrent then updates the same variable; every input has its own variable.
-  await rpc('mutation','customVariables.create',{name,defaultVal:''})
-  await rpc('mutation','customVariables.setCurrent',{name,value})
+  if(created) await rpc('mutation','customVariables.create',{name,defaultVal:''})
+  if(await rpc('mutation','customVariables.setCurrent',{name,value})===false) {
+    await rpc('mutation','customVariables.create',{name,defaultVal:''})
+    if(await rpc('mutation','customVariables.setCurrent',{name,value})===false) throw new Error('Unable to set input variable')
+  }
   await rpc('mutation','controls.triggers.testActions',{controlId:id})
 }

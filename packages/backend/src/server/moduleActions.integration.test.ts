@@ -63,9 +63,14 @@ describe.skipIf(!port)('Companion 5.1.4 real integration', () => {
     const el:ModuleInputElement={id:'input',type:'moduleInput',inputKind:'text',x:0,y:0,w:100,h:100,z:0,text:'Text',action,parameter:'value',min:0,max:100,step:1}
     const name=inputName(action,'value',identity)
     try{
-      for(const value of ['hello','second text']){
+      for(const value of ['hello','second text','', '0', '$(custom:not_a_real_variable)']){
         await dispatchInput(rpc,el,identity,value)
         await expect.poll(()=>readModuleValue('127.0.0.1',port,'custom',variable).catch(()=>''),{timeout:5000}).toBe(value)
+      }
+      const fader={...el,inputKind:'fader' as const,min:-60,max:10,step:0.1}
+      for(const value of [-60,-20.5,0,10]){
+        await dispatchInput(rpc,fader,identity,value)
+        await expect.poll(()=>readModuleValue('127.0.0.1',port,'custom',variable).catch(()=>''),{timeout:5000}).toBe(String(value))
       }
       const snap=await rpc('subscription','controls.triggers.watch') as {triggers:Record<string,{name:string}>}
       expect(Object.values(snap.triggers).filter(t=>t.name===name)).toHaveLength(1)

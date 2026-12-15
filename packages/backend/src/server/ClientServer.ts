@@ -266,7 +266,7 @@ export class ClientServer {
           if (element.type === 'moduleInput') { try { inputValue(element,value) } catch { res.writeHead(400); res.end(JSON.stringify({error:'Invalid input value'})); return } }
           const host = this.settings.hosts.find(h => h.id === element.action.hostId)
           if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Companion host missing' })); return }
-          const key = host.host + ':' + (host.httpPort ?? 8000)
+          const key = host.host + ':' + (host.httpPort ?? 8000) + (element.type === 'moduleInput' ? ':input:' + JSON.stringify([panelId,elementId]) : ':action')
           if (this.actionHosts.has(key)) { res.writeHead(409); res.end(JSON.stringify({ error: 'Another action is being dispatched' })); return }
           this.actionHosts.add(key)
           const rpc = companionRpc(host.host, host.httpPort ?? 8000)

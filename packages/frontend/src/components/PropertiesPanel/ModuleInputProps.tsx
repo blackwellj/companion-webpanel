@@ -26,6 +26,6 @@ export function ModuleInputProps({element,panelId}:{element:ModuleInputElement;p
     {element.readback&&<><small>{element.readback.label}:{element.readback.name}</small><button onClick={()=>update({readback:undefined})}>Remove readback</button></>}
     <button onClick={()=>setPicker('variable')}>Select readback variable</button>
     {picker&&<ModuleItemPicker actionOnly={picker==='action'} variableOnly={picker==='variable'} onClose={()=>setPicker(null)} onConfirm={readback=>{update({readback});setPicker(null)}} onAction={action=>{const parameter=Object.keys(action.options).find(k=>typeof action.options[k]===(element.inputKind==='fader'?'number':'string'))??'';update({action,parameter});setPicker(null)}}/>}
-    <small>Choose an expression-capable action parameter. Save before use. Faders send on release or keyboard change; text sends on Enter or Send.</small>
+    <small>Choose an expression-capable action parameter. Save before use. Faders transmit continuously (up to 20 updates per second); text sends on Enter or Send.</small>
   </div>
 }

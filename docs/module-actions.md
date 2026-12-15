@@ -19,3 +19,7 @@ Add Native fader or Text input, choose the action and select the value parameter
 ## Native channel strips
 
 Add Native channel strip; configure the fader, pan, mute, solo, optional editable name and mono/stereo meter variables in Properties. Each slot has its own saved binding; duplicated strips have independent input identities. Numeric meters expect dB values and poll at up to 10 Hz. Configure each duplicated channel manually. Text passed to actions follows Companion's own parsing rules (some actions expand variable syntax). This is not a calibrated or hardware-tested mixer.
+
+## Mixer EQ and rotary controls
+
+The channel strip supports input gain, high-pass enable and frequency, EQ enable, low/high gain and frequency, and two parametric mid bands with gain, frequency and Q. Configure each optional slot independently using module actions, optional feedback or variable readback. Only bound controls are displayed. Rotary controls support vertical touch/mouse dragging and keyboard adjustment; frequency and Q may use logarithmic scaling. Default ranges are suggestions, not hardware specifications. The strip sends commands to Companion; it does not process audio. Resize the strip for the chosen controls.

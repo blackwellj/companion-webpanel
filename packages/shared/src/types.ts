@@ -153,9 +153,21 @@ export interface ModuleInputElement extends BaseElement {
   max: number
   step: number
   orientation?: 'vertical' | 'horizontal'
+  presentation?: 'slider' | 'knob'
+  scale?: 'linear' | 'log'
+  unit?: string
   color?: string
 }
-export type StripSlot = 'fader' | 'pan' | 'nameInput' | 'mute' | 'solo'
+export const STRIP_SLOTS = ["fader","pan","nameInput","mute","solo","gain","hpfFrequency","eqLowGain","eqLowFrequency","eqLowMidGain","eqLowMidFrequency","eqLowMidQ","eqHighMidGain","eqHighMidFrequency","eqHighMidQ","eqHighGain","eqHighFrequency","hpf","eqEnable"] as const
+export type StripSlot = typeof STRIP_SLOTS[number]
+export function stripSlotIsButton(slot: StripSlot): boolean {
+  return slot === 'mute' || slot === 'solo' || slot === 'hpf' || slot === 'eqEnable'
+}
+export const STRIP_LABELS: Record<StripSlot,string> = {
+ fader:'Level',pan:'Pan',nameInput:'Name',mute:'Mute',solo:'Solo',gain:'Gain',hpf:'HPF',hpfFrequency:'HPF Hz',eqEnable:'EQ',
+ eqLowGain:'Low gain',eqLowFrequency:'Low Hz',eqLowMidGain:'Low mid gain',eqLowMidFrequency:'Low mid Hz',eqLowMidQ:'Low mid Q',
+ eqHighMidGain:'High mid gain',eqHighMidFrequency:'High mid Hz',eqHighMidQ:'High mid Q',eqHighGain:'High gain',eqHighFrequency:'High Hz'
+}
 export interface NativeChannelStrip extends BaseElement {
   type: 'nativeChannelStrip'
   text: string
@@ -164,12 +176,13 @@ export interface NativeChannelStrip extends BaseElement {
   meterRight?: ModuleVariableBinding
   meterMin: number
   meterMax: number
+  showEq?: boolean
   controls: Partial<Record<StripSlot, ModuleInputElement | ModuleActionElement>>
 }
 export function stripControl(element: NativeChannelStrip, slot: string | null): ModuleInputElement | ModuleActionElement | undefined {
-  if (slot !== 'fader' && slot !== 'pan' && slot !== 'nameInput' && slot !== 'mute' && slot !== 'solo') return undefined
-  const child = element.controls[slot]
-  if (!child || child.type !== (slot === 'mute' || slot === 'solo' ? 'moduleAction' : 'moduleInput')) return undefined
+  if (!STRIP_SLOTS.includes(slot as StripSlot)) return undefined
+  const child = element.controls[slot as StripSlot]
+  if (!child || child.type !== (stripSlotIsButton(slot as StripSlot) ? 'moduleAction' : 'moduleInput')) return undefined
   return child
 }
 export interface ModuleVariableBinding {

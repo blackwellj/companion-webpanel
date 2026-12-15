@@ -1088,6 +1088,21 @@
             },
             "color": {
               "type": "string"
+            },
+            "presentation": {
+              "enum": [
+                "slider",
+                "knob"
+              ]
+            },
+            "scale": {
+              "enum": [
+                "linear",
+                "log"
+              ]
+            },
+            "unit": {
+              "type": "string"
             }
           }
         }
@@ -1195,8 +1210,53 @@
                 },
                 "solo": {
                   "$ref": "#/$defs/ModuleActionElement"
+                },
+                "gain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "hpfFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowMidGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowMidFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqLowMidQ": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighMidGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighMidFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighMidQ": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighGain": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "eqHighFrequency": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "hpf": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "eqEnable": {
+                  "$ref": "#/$defs/ModuleActionElement"
                 }
               }
+            },
+            "showEq": {
+              "type": "boolean"
             }
           }
         }

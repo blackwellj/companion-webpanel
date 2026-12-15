@@ -76,6 +76,8 @@ function initialLanguage(): string {
   return getStoredLanguage() ?? DEFAULT_LANGUAGE
 }
 
+i18n.on('languageChanged', lang => { if (typeof document !== 'undefined') document.documentElement.lang = lang })
+
 i18n
   .use(initReactI18next)
   .init({

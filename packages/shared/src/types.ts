@@ -130,6 +130,7 @@ export type ModuleActionValue = string | number | boolean | null | (string | num
 export interface ModuleActionBinding {
   hostId: string
   connectionId: string
+  requireOnline?: boolean
   definitionId: string
   options: Record<string, ModuleActionValue>
 }
@@ -156,6 +157,10 @@ export interface ModuleInputElement extends BaseElement {
   presentation?: 'slider' | 'knob'
   scale?: 'linear' | 'log'
   unit?: string
+  wireScale?: 'xair-db'
+  inputDispatch?: 'literal'
+  requireReadback?: boolean
+  inputValidation?: 'venue-event-url'
   color?: string
 }
 export const STRIP_SLOTS = ["fader","pan","nameInput","mute","solo","gain","hpfFrequency","eqLowGain","eqLowFrequency","eqLowMidGain","eqLowMidFrequency","eqLowMidQ","eqHighMidGain","eqHighMidFrequency","eqHighMidQ","eqHighGain","eqHighFrequency","hpf","eqEnable","compressor","gate","compThreshold","compRatio","compAttack","compRelease","compMakeup","gateThreshold","gateAttack","gateRelease","gateRange","aux1","aux2","aux3","aux4","aux5","aux6","aux7","aux8"] as const
@@ -191,6 +196,7 @@ export function stripControl(element: NativeChannelStrip, slot: string | null): 
   return child
 }
 export interface ModuleVariableBinding {
+  onlineConnectionId?: string
   hostId: string
   label: string
   name: string
@@ -309,6 +315,10 @@ export interface MediaCrop {
 export interface MediaElement extends BaseElement {
   type: 'media'
   mediaKind: 'video' | 'chat' | 'web'
+  urlVariable?: ModuleVariableBinding
+  externalEventVariable?: ModuleVariableBinding
+  venuePublicEventOnly?: boolean
+  emptyMessage?: string
   text: string
   url: string
   source: 'embed' | 'direct'
@@ -522,4 +532,22 @@ export type FrontendToBackend = PressMessage | RotateMessage | VPressMessage
 /** Schlüssel für hostId:page Lookups (z.B. als Snapshot-Prefix) */
 export function pageKey(hostId: string, page: number): string {
   return `${hostId}:${page}`
+}
+
+
+export function venuePublicEventUrl(value: string): string | null {
+  try {
+    const u = new URL(value.trim())
+    if (u.origin !== 'https://prov.venue.fan' || u.username || u.password || u.search || u.hash || !/^\/events\/[a-zA-Z0-9_-]+\/?$/.test(u.pathname)) return null
+    return u.href
+  } catch { return null }
+}
+
+/** Convert the X-Air's documented piecewise decibel scale into its fader position. */
+export function xairDbToFader(db: number): number {
+  if (db <= -90) return 0
+  if (db >= -10) return (db + 30) / 40
+  if (db >= -30) return (db + 50) / 80
+  if (db >= -60) return (db + 70) / 160
+  return (db + 90) / 480
 }

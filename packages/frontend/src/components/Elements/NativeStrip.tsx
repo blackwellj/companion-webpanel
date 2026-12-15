@@ -28,7 +28,7 @@ export function NativeStrip({element,panelId,mode}:{element:NativeChannelStrip;p
  {hasEq&&element.showEq!==false&&<div style={{display:'grid',gap:3,flexShrink:0}}><div style={{fontSize:10,color:'#aab8c9',textAlign:'center'}}>EQUALISER</div>{element.controls.eqEnable&&<div style={{height:28}}>{child('eqEnable')}</div>}{element.showEqGraph&&<StripEqGraph element={element} panelId={panelId} mode={mode}/>}{eqRows.map((keys,i)=><div key={i}>{row(keys)}</div>)}</div>}
  {element.showDynamics!==false&&<>{section('COMPRESSOR','compressor',[['compThreshold','compRatio','compMakeup'],['compAttack','compRelease']])}{section('GATE','gate',[['gateThreshold','gateRange'],['gateAttack','gateRelease']])}</>}
  {element.showAux!==false&&(['aux1','aux2','aux3','aux4','aux5','aux6','aux7','aux8'] as const).some(k=>element.controls[k])&&<><small style={{textAlign:'center'}}>AUX SENDS</small>{row(['aux1','aux2','aux3','aux4'])}{row(['aux5','aux6','aux7','aux8'])}</>}
- <div style={{display:'flex',gap:4,height:44}}><div style={{flex:1,minWidth:0}}>{child('mute')}</div><div style={{flex:1,minWidth:0}}>{child('solo')}</div></div>
+ {(['mute','solo'] as const).some(slot=>stripControl(element,slot))&&<div data-testid="strip-operator-buttons" style={{display:'flex',gap:4,height:44}}>{(['mute','solo'] as const).filter(slot=>stripControl(element,slot)).map(slot=><div key={slot} style={{flex:1,minWidth:0}}>{child(slot)}</div>)}</div>}
  <div style={{flex:1,minHeight:50,display:'flex',gap:4}}><div style={{flex:1,minWidth:0}}>{child('fader')}</div><div style={{display:'flex',gap:3}}>{meter(left)}{element.meterRight&&meter(right)}</div></div>
  </div>
 }

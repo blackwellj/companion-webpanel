@@ -26,7 +26,7 @@ import type { AppStatus } from './types'
 
 // App-Name + userData-Pfad explizit setzen — auch bei Portable-Build bleibt %APPDATA%\CompanionWebpanel
 app.setName('Sidekick')
-app.setPath('userData', path.join(app.getPath('appData'), 'CompanionWebpanel'))
+app.setPath('userData', process.env.SIDEKICK_LOCAL_PROFILE || path.join(app.getPath('appData'), 'CompanionWebpanel'))
 
 // Verhindert mehrere App-Instanzen
 const gotLock = app.requestSingleInstanceLock()
@@ -161,6 +161,7 @@ async function main(): Promise<void> {
     createBackend(settings, actualPort, settingsPath, onHostStatus, staticDir)
       .then((instance) => {
         backendInstance = instance
+        if (process.env.SIDEKICK_START_PANEL) panelWindow.open('http://127.0.0.1:'+actualPort+'/?panel='+encodeURIComponent(process.env.SIDEKICK_START_PANEL)+'&lang=en')
         startupWindow.sendStatusUpdate(appStatus)
       })
       .catch((err) => {

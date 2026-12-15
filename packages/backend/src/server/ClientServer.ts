@@ -238,7 +238,9 @@ export class ClientServer {
         if (element?.type !== 'moduleAction' || !element.feedback) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the feedback binding first' })); return }
         const host = this.settings.hosts.find(h => h.id === element.feedback!.hostId)
         if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Feedback host missing' })); return }
-        void this.feedbackReader.read(host.host, host.httpPort ?? 8000, companionRpc(host.host, host.httpPort ?? 8000), element.feedback)
+        const fb=element.feedback
+        const check=fb.requireOnline?moduleConnectionOnline(host.host,host.httpPort??8000,fb.connectionId):Promise.resolve(true)
+        void check.then(online=>{if(!online)throw new Error('XR18 connection is offline');return this.feedbackReader.read(host.host, host.httpPort ?? 8000, companionRpc(host.host, host.httpPort ?? 8000), fb)})
           .then(value => { res.writeHead(200); res.end(JSON.stringify({ value })) })
           .catch(error => { res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Feedback unavailable' })) })
 
@@ -266,14 +268,15 @@ export class ClientServer {
           const element = parent?.type === 'nativeChannelStrip' ? stripControl(parent,typeof slot==='string'?slot:null) : parent
           if (!element || (req.url === '/api/module-input' ? element.type !== 'moduleInput' : element.type !== 'moduleAction')) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the panel before running actions' })); return }
           if (element.type !== 'moduleAction' && element.type !== 'moduleInput') { res.writeHead(400); res.end(); return }
-          if (element.type === 'moduleInput') { try { inputValue(element,value) } catch { res.writeHead(400); res.end(JSON.stringify({error:'Invalid input value'})); return } }
+          if (element.type === 'moduleInput') { try { inputValue(element,value) } catch (error) { res.writeHead(400); res.end(JSON.stringify({error:error instanceof Error ? error.message : 'Invalid input value'})); return } }
           const host = this.settings.hosts.find(h => h.id === element.action.hostId)
           if (!host) { res.writeHead(404); res.end(JSON.stringify({ error: 'Companion host missing' })); return }
           const key = host.host + ':' + (host.httpPort ?? 8000) + (element.type === 'moduleInput' ? ':input:' + JSON.stringify([panelId,elementId,slot??null]) : ':action')
           if (this.actionHosts.has(key)) { res.writeHead(409); res.end(JSON.stringify({ error: 'Another action is being dispatched' })); return }
           this.actionHosts.add(key)
           const rpc = companionRpc(host.host, host.httpPort ?? 8000)
-          void (element.type === 'moduleInput' ? dispatchInput(rpc,element,JSON.stringify([panelId,elementId,slot??null]),value) : runModuleAction(rpc, element.action))
+          const confirm=element.action.requireOnline?moduleConnectionOnline(host.host,host.httpPort??8000,element.action.connectionId):Promise.resolve(true)
+          void confirm.then(online=>{if(!online)throw new Error('XR18 connection is offline');return element.type === 'moduleInput' ? dispatchInput(rpc,element,JSON.stringify([panelId,elementId,slot??null]),value) : runModuleAction(rpc, element.action)})
             .then(() => { res.writeHead(202); res.end(JSON.stringify({ accepted: true })) })
             .catch(error => { console.error('[ModuleAction]', error); res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Action unavailable' })) })
             .finally(() => this.actionHosts.delete(key))
@@ -282,9 +285,9 @@ export class ClientServer {
       } else if (req.method === 'GET' && req.url?.split('?')[0] === '/api/module-values') {
         const url=new URL(req.url!, 'http://localhost')
         res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store')
-        let bindings: {hostId:string;label:string;name:string}[]
+        let bindings: {hostId:string;label:string;name:string;onlineConnectionId?:string}[]
         try { bindings=JSON.parse(url.searchParams.get('bindings')??'[]'); if(!Array.isArray(bindings)||bindings.length>32||bindings.some(b=>!b||typeof b.hostId!=='string'||typeof b.label!=='string'||typeof b.name!=='string'||b.label.length>256||b.name.length>512))throw Error() } catch {res.writeHead(400);res.end(JSON.stringify({error:'Invalid bindings'}));return}
-        void Promise.all(bindings.map(async b=>{const h=this.settings.hosts.find(x=>x.id===b.hostId);if(!h)return null;try{return await readModuleValue(h.host,h.httpPort??8000,b.label,b.name)}catch{return null}})).then(values=>{res.writeHead(200);res.end(JSON.stringify({values}))})
+        void Promise.all(bindings.map(async b=>{const h=this.settings.hosts.find(x=>x.id===b.hostId);if(!h)return null;try{if(b.onlineConnectionId&&!(await moduleConnectionOnline(h.host,h.httpPort??8000,b.onlineConnectionId)))return null;return await readModuleValue(h.host,h.httpPort??8000,b.label,b.name)}catch{return null}})).then(values=>{res.writeHead(200);res.end(JSON.stringify({values}))})
       } else if (req.method === 'GET' && ['/api/module-catalog', '/api/module-value'].includes(req.url?.split('?')[0] ?? '')) {
         const url = new URL(req.url!, 'http://localhost')
         const host = this.settings.hosts.find(h => h.id === url.searchParams.get('hostId'))
@@ -458,7 +461,7 @@ export class ClientServer {
       }
     })
 
-    this.httpServer.listen(port, () => {
+    this.httpServer.listen(port, process.env.SIDEKICK_BIND_ADDRESS || undefined, () => {
       console.log(`[ClientServer] HTTP+WS auf http://localhost:${port}`)
       console.log(`[ClientServer] Settings-API: http://localhost:${port}/api/settings`)
     })
@@ -552,4 +555,11 @@ export class ClientServer {
       res.end()
     }
   }
+}
+
+const linkCache=new Map<string,{expires:number;data:Promise<unknown>}>()
+function moduleConnectionOnline(host:string,port:number,id:string):Promise<boolean>{
+ const k=host+':'+port; const now=Date.now(); let c=linkCache.get(k);
+ if(!c||c.expires<now){c={expires:now+550,data:fetch('http://'+k+'/api/connections',{signal:AbortSignal.timeout(1000),redirect:'error'}).then(r=>r.ok?r.json():null).catch(()=>null)};if(linkCache.size>=128&&!linkCache.has(k))linkCache.clear();linkCache.set(k,c)}
+ return c.data.then(data=>Array.isArray(data)&&data.some(x=>x.id===id&&x.enabled===true&&x.status?.category==='good'))
 }

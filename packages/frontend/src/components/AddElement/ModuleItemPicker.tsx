@@ -16,7 +16,9 @@ const field = { background: '#121821', color: '#e9edf2', border: '1px solid #394
 
 export function ModuleItemPicker({ onClose, onConfirm, onAction, actionOnly = false, onFeedback, variableOnly = false }: { onClose: () => void; onConfirm: (binding: ModuleVariableBinding, label: string) => void; onAction: (binding: ModuleActionBinding, label: string) => void; actionOnly?: boolean; variableOnly?: boolean; onFeedback?: (binding: ModuleActionBinding, label: string) => void }) {
   const settings = useAppStore(s => s.settings)
-  const [hostId, setHost] = useState(settings?.activeHostId ?? settings?.hosts[0]?.id ?? '')
+  const [selectedHostId, setHost] = useState('')
+  const hosts = settings?.hosts ?? []
+  const hostId = [selectedHostId, settings?.activeHostId].find(id => hosts.some(host => host.id === id)) ?? hosts[0]?.id ?? ''
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('')

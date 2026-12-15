@@ -4,7 +4,7 @@ type Listener=(value:string|null)=>void
 type Entry={binding:ModuleVariableBinding;listeners:Set<Listener>;value:string|null;interval:number;due:number}
 const entries=new Map<string,Entry>()
 let timer:ReturnType<typeof setTimeout>|undefined,busy=false
-export function variableKey(b:ModuleVariableBinding){return JSON.stringify([b.hostId,b.label,b.name])}
+export function variableKey(b:ModuleVariableBinding){return JSON.stringify([b.hostId,b.label,b.name,b.onlineConnectionId??''])}
 function schedule(){if(timer!==undefined||busy||!entries.size)return;timer=setTimeout(()=>{timer=undefined;void tick()},50)}
 async function tick(){
  if(busy)return;busy=true

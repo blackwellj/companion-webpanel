@@ -63,11 +63,15 @@ export async function readModuleCatalog(host: string, port: number): Promise<Mod
   return { connections: connections.map(({ id, label, moduleId, enabled }) => ({ id, label, moduleId, enabled })), ...definitions }
 }
 
+export class ModuleValueError extends Error {
+  constructor(readonly status: number) { super('Variable unavailable') }
+}
+
 export async function readModuleValue(host: string, port: number, label: string, name: string): Promise<string> {
   if ([label, name].some(s => !s || s === '.' || s === '..')) throw new Error('Invalid variable')
   const route = label === 'custom' ? `/api/custom-variable/${encodeURIComponent(name)}/value`
     : `/api/variable/${encodeURIComponent(label)}/${encodeURIComponent(name)}/value`
   const response = await fetch(`http://${host}:${port}${route}`, { signal: AbortSignal.timeout(1500), redirect: 'error' })
-  if (!response.ok) throw new Error('Variable unavailable')
+  if (!response.ok) throw new ModuleValueError(response.status)
   return response.text()
 }

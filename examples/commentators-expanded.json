@@ -1,0 +1,1108 @@
+{
+  "id": "commentators-expanded",
+  "name": "Commentators Expanded",
+  "zoom": 1,
+  "defaultMode": "view",
+  "grid": {
+    "enabled": false,
+    "size": 10,
+    "snap": true
+  },
+  "canvas": {
+    "width": 1600,
+    "height": 880,
+    "background": "#111b28"
+  },
+  "elements": [
+    {
+      "id": "title",
+      "x": 20,
+      "y": 17,
+      "w": 760,
+      "h": 45,
+      "z": 0,
+      "type": "label",
+      "text": "COMMENTATORS  /  PRO-V",
+      "style": {
+        "align": "left",
+        "fontSize": 28,
+        "color": "#dce7f4"
+      }
+    },
+    {
+      "id": "existing-page",
+      "x": 20,
+      "y": 65,
+      "w": 760,
+      "h": 25,
+      "z": 0,
+      "type": "label",
+      "text": "Existing Companion page  /  Commentators",
+      "style": {
+        "align": "left",
+        "fontSize": 15,
+        "color": "#dce7f4"
+      }
+    },
+    {
+      "id": "existing-0-0",
+      "x": 20,
+      "y": 100,
+      "w": 240,
+      "h": 64,
+      "z": 0,
+      "type": "companionButton",
+      "ref": {
+        "hostId": "companion-host",
+        "page": 4,
+        "row": 0,
+        "col": 0
+      },
+      "render": {
+        "showBitmap": true,
+        "scaleBitmap": true,
+        "showText": false,
+        "showBgColor": true,
+        "emptyButtonColor": "#121c29"
+      }
+    },
+    {
+      "id": "existing-0-1",
+      "x": 270,
+      "y": 100,
+      "w": 125,
+      "h": 64,
+      "z": 0,
+      "type": "companionButton",
+      "ref": {
+        "hostId": "companion-host",
+        "page": 4,
+        "row": 0,
+        "col": 1
+      },
+      "render": {
+        "showBitmap": true,
+        "scaleBitmap": true,
+        "showText": false,
+        "showBgColor": true,
+        "emptyButtonColor": "#121c29"
+      }
+    },
+    {
+      "id": "existing-0-2",
+      "x": 403,
+      "y": 100,
+      "w": 72,
+      "h": 64,
+      "z": 0,
+      "type": "companionButton",
+      "ref": {
+        "hostId": "companion-host",
+        "page": 4,
+        "row": 0,
+        "col": 2
+      },
+      "render": {
+        "showBitmap": true,
+        "scaleBitmap": true,
+        "showText": false,
+        "showBgColor": true,
+        "emptyButtonColor": "#121c29"
+      }
+    },
+    {
+      "id": "existing-1-0",
+      "x": 20,
+      "y": 171,
+      "w": 240,
+      "h": 64,
+      "z": 0,
+      "type": "companionButton",
+      "ref": {
+        "hostId": "companion-host",
+        "page": 4,
+        "row": 1,
+        "col": 0
+      },
+      "render": {
+        "showBitmap": true,
+        "scaleBitmap": true,
+        "showText": false,
+        "showBgColor": true,
+        "emptyButtonColor": "#121c29"
+      }
+    },
+    {
+      "id": "existing-1-1",
+      "x": 270,
+      "y": 171,
+      "w": 122.5,
+      "h": 64,
+      "z": 0,
+      "type": "companionButton",
+      "ref": {
+        "hostId": "companion-host",
+        "page": 4,
+        "row": 1,
+        "col": 1
+      },
+      "render": {
+        "showBitmap": true,
+        "scaleBitmap": true,
+        "showText": false,
+        "showBgColor": true,
+        "emptyButtonColor": "#121c29"
+      }
+    },
+    {
+      "id": "existing-1-2",
+      "x": 406,
+      "y": 173,
+      "w": 72.5,
+      "h": 64,
+      "z": 0,
+      "type": "companionButton",
+      "ref": {
+        "hostId": "companion-host",
+        "page": 4,
+        "row": 1,
+        "col": 2
+      },
+      "render": {
+        "showBitmap": true,
+        "scaleBitmap": true,
+        "showText": false,
+        "showBgColor": true,
+        "emptyButtonColor": "#121c29"
+      }
+    },
+    {
+      "id": "mics",
+      "x": 20,
+      "y": 252,
+      "w": 390,
+      "h": 28,
+      "z": 0,
+      "type": "label",
+      "text": "ON-AIR MIC LEVELS",
+      "style": {
+        "align": "left",
+        "fontSize": 16,
+        "color": "#dce7f4"
+      }
+    },
+    {
+      "id": "cans",
+      "x": 410,
+      "y": 252,
+      "w": 390,
+      "h": 28,
+      "z": 0,
+      "type": "label",
+      "text": "HEADPHONE OUTPUTS",
+      "style": {
+        "align": "left",
+        "fontSize": 16,
+        "color": "#dce7f4"
+      }
+    },
+    {
+      "id": "mic1",
+      "x": 20,
+      "y": 284,
+      "w": 185,
+      "h": 575,
+      "z": 0,
+      "type": "nativeChannelStrip",
+      "text": "Red Mic  /  Ch 1",
+      "meterMin": -60,
+      "meterMax": 0,
+      "showEq": true,
+      "showAux": false,
+      "showDynamics": true,
+      "showEqGraph": false,
+      "controls": {
+        "fader": {
+          "id": "fader",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Mic level",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "fad",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "fad": 0,
+              "duration": 0,
+              "faderLim": false
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "fad",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "f_ch1_d",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -90,
+          "max": 10,
+          "step": 0.5,
+          "requireReadback": true,
+          "wireScale": "xair-db",
+          "unit": "dB",
+          "color": "#e97872"
+        },
+        "mute": {
+          "id": "mute",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Mute",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "mute",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "mute": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch",
+            "options": {
+              "theChannel": 1,
+              "state": "0"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#ca414b"
+        },
+        "eqEnable": {
+          "id": "eqEnable",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "EQ",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "eq",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_eq",
+            "options": {
+              "theChannel": 1,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "compressor": {
+          "id": "compressor",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Comp",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "dyn",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_dyn",
+            "options": {
+              "theChannel": 1,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "pan": {
+          "id": "pan",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Pan",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "pan",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "pan": 0,
+              "duration": 0
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "pan",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "p_ch1",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -100,
+          "max": 100,
+          "step": 1,
+          "requireReadback": true
+        },
+        "gain": {
+          "id": "gain",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Input gain",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "headamp",
+            "options": {
+              "num": 1,
+              "act": "",
+              "db": true,
+              "fad": 0,
+              "ticks": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "fad",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "ha_gain1_d",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -12,
+          "max": 60,
+          "step": 0.5,
+          "requireReadback": true,
+          "unit": "dB"
+        },
+        "hpf": {
+          "id": "hpf",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "HPF",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "hpf",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_hpf",
+            "options": {
+              "theChannel": 1,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "gate": {
+          "id": "gate",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Gate",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "gate",
+            "options": {
+              "type": "/ch/",
+              "num": 1,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_gate",
+            "options": {
+              "theChannel": 1,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        }
+      }
+    },
+    {
+      "id": "mic2",
+      "x": 212,
+      "y": 284,
+      "w": 185,
+      "h": 575,
+      "z": 0,
+      "type": "nativeChannelStrip",
+      "text": "Green Mic  /  Ch 2",
+      "meterMin": -60,
+      "meterMax": 0,
+      "showEq": true,
+      "showAux": false,
+      "showDynamics": true,
+      "showEqGraph": false,
+      "controls": {
+        "fader": {
+          "id": "fader",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Mic level",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "fad",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "fad": 0,
+              "duration": 0,
+              "faderLim": false
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "fad",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "f_ch2_d",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -90,
+          "max": 10,
+          "step": 0.5,
+          "requireReadback": true,
+          "wireScale": "xair-db",
+          "unit": "dB",
+          "color": "#72d5a5"
+        },
+        "mute": {
+          "id": "mute",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Mute",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "mute",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "mute": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch",
+            "options": {
+              "theChannel": 2,
+              "state": "0"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#ca414b"
+        },
+        "eqEnable": {
+          "id": "eqEnable",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "EQ",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "eq",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_eq",
+            "options": {
+              "theChannel": 2,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "compressor": {
+          "id": "compressor",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Comp",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "dyn",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_dyn",
+            "options": {
+              "theChannel": 2,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "pan": {
+          "id": "pan",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Pan",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "pan",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "pan": 0,
+              "duration": 0
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "pan",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "p_ch2",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -100,
+          "max": 100,
+          "step": 1,
+          "requireReadback": true
+        },
+        "gain": {
+          "id": "gain",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Input gain",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "headamp",
+            "options": {
+              "num": 2,
+              "act": "",
+              "db": true,
+              "fad": 0,
+              "ticks": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "fad",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "ha_gain2_d",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -12,
+          "max": 60,
+          "step": 0.5,
+          "requireReadback": true,
+          "unit": "dB"
+        },
+        "hpf": {
+          "id": "hpf",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "HPF",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "hpf",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_hpf",
+            "options": {
+              "theChannel": 2,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "gate": {
+          "id": "gate",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Gate",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "gate",
+            "options": {
+              "type": "/ch/",
+              "num": 2,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "ch_gate",
+            "options": {
+              "theChannel": 2,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        }
+      }
+    },
+    {
+      "id": "bus1",
+      "x": 410,
+      "y": 284,
+      "w": 185,
+      "h": 575,
+      "z": 0,
+      "type": "nativeChannelStrip",
+      "text": "Red Out  /  Aux 1",
+      "meterMin": -60,
+      "meterMax": 0,
+      "showEq": false,
+      "showAux": false,
+      "showDynamics": false,
+      "showEqGraph": false,
+      "controls": {
+        "fader": {
+          "id": "fader",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Headphone level",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "fad",
+            "options": {
+              "type": "/bus/",
+              "num": 1,
+              "fad": 0,
+              "duration": 0,
+              "faderLim": false
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "fad",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "f_bus1_d",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -90,
+          "max": 10,
+          "step": 0.5,
+          "requireReadback": true,
+          "wireScale": "xair-db",
+          "unit": "dB",
+          "color": "#e97872"
+        },
+        "eqEnable": {
+          "id": "eqEnable",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "EQ",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "eq",
+            "options": {
+              "type": "/bus/",
+              "num": 1,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "bus_eq",
+            "options": {
+              "theChannel": 1,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "compressor": {
+          "id": "compressor",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Comp",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "dyn",
+            "options": {
+              "type": "/bus/",
+              "num": 1,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "bus_dyn",
+            "options": {
+              "theChannel": 1,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        }
+      }
+    },
+    {
+      "id": "bus2",
+      "x": 605,
+      "y": 288,
+      "w": 185,
+      "h": 575,
+      "z": 0,
+      "type": "nativeChannelStrip",
+      "text": "Green Out  /  Aux 2",
+      "meterMin": -60,
+      "meterMax": 0,
+      "showEq": false,
+      "showAux": false,
+      "showDynamics": false,
+      "showEqGraph": false,
+      "controls": {
+        "fader": {
+          "id": "fader",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 100,
+          "z": 0,
+          "type": "moduleInput",
+          "inputKind": "fader",
+          "text": "Headphone level",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "fad",
+            "options": {
+              "type": "/bus/",
+              "num": 2,
+              "fad": 0,
+              "duration": 0,
+              "faderLim": false
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "parameter": "fad",
+          "inputDispatch": "literal",
+          "readback": {
+            "hostId": "companion-host",
+            "label": "xair-label",
+            "name": "f_bus2_d",
+            "onlineConnectionId": "xair-connection"
+          },
+          "min": -90,
+          "max": 10,
+          "step": 0.5,
+          "requireReadback": true,
+          "wireScale": "xair-db",
+          "unit": "dB",
+          "color": "#72d5a5"
+        },
+        "eqEnable": {
+          "id": "eqEnable",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "EQ",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "eq",
+            "options": {
+              "type": "/bus/",
+              "num": 2,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "bus_eq",
+            "options": {
+              "theChannel": 2,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        },
+        "compressor": {
+          "id": "compressor",
+          "x": 0,
+          "y": 0,
+          "w": 100,
+          "h": 44,
+          "z": 0,
+          "type": "moduleAction",
+          "text": "Comp",
+          "action": {
+            "hostId": "companion-host",
+            "definitionId": "dyn",
+            "options": {
+              "type": "/bus/",
+              "num": 2,
+              "set": "2"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "feedback": {
+            "hostId": "companion-host",
+            "definitionId": "bus_dyn",
+            "options": {
+              "theChannel": 2,
+              "state": "1"
+            },
+            "connectionId": "xair-connection",
+            "requireOnline": true
+          },
+          "activeColor": "#287cab"
+        }
+      }
+    },
+    {
+      "id": "event-screen",
+      "x": 800,
+      "y": 100,
+      "w": 780,
+      "h": 410,
+      "z": 0,
+      "type": "media",
+      "mediaKind": "video",
+      "source": "embed",
+      "url": "",
+      "urlVariable": {
+        "hostId": "companion-host",
+        "label": "custom",
+        "name": "commentators_event_url"
+      },
+      "externalEventVariable": {
+        "hostId": "companion-host",
+        "label": "custom",
+        "name": "commentators_event_url"
+      },
+      "venuePublicEventOnly": true,
+      "text": "Venue.fan | Programme monitor",
+      "muted": true,
+      "autoplay": false,
+      "fit": "contain",
+      "emptyMessage": "Set the public Venue.fan event link below. This monitor is not the headphone feed."
+    },
+    {
+      "id": "event-comments",
+      "x": 800,
+      "y": 522,
+      "w": 780,
+      "h": 265,
+      "z": 0,
+      "type": "media",
+      "mediaKind": "chat",
+      "source": "embed",
+      "url": "",
+      "externalEventVariable": {
+        "hostId": "companion-host",
+        "label": "custom",
+        "name": "commentators_event_url"
+      },
+      "text": "Venue.fan | Live comments",
+      "emptyMessage": "Use the event’s own chat. Add a separate authorised chat embed in Properties if Venue.fan provides one."
+    },
+    {
+      "id": "event-link",
+      "x": 800,
+      "y": 804,
+      "w": 780,
+      "h": 56,
+      "z": 0,
+      "type": "moduleInput",
+      "inputKind": "text",
+      "text": "Public event link",
+      "parameter": "value",
+      "inputValidation": "venue-event-url",
+      "action": {
+        "hostId": "companion-host",
+        "definitionId": "custom_variable_set_value",
+        "options": {
+          "name": "commentators_event_url",
+          "create": true,
+          "value": ""
+        },
+        "connectionId": "internal"
+      },
+      "readback": {
+        "hostId": "companion-host",
+        "label": "custom",
+        "name": "commentators_event_url"
+      },
+      "min": 0,
+      "max": 1,
+      "step": 1
+    }
+  ]
+}

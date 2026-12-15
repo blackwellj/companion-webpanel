@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ModuleActionBinding } from '@cwp/shared'
 import { validateBinding, type CompanionRpc } from './moduleActions'
-import { readModuleValue } from './moduleCatalog'
+import { ModuleValueError, readModuleValue } from './moduleCatalog'
 
 export function feedbackName(binding: ModuleActionBinding): string {
   return 'webpanel_fb_' + createHash('sha256').update(JSON.stringify([binding.connectionId, binding.definitionId, Object.entries(binding.options).sort(([a], [b]) => a.localeCompare(b))])).digest('hex').slice(0, 32)
@@ -87,7 +87,15 @@ export class FeedbackReader {
         this.cache.set(key, entry)
       } finally { if (this.pending.get(key) === task) this.pending.delete(key) }
     }
-    try { return parseBooleanFeedback(await readModuleValue(host, port, 'expression', entry.name)) }
+    try {
+      // Companion publishes a new expression variable after registration.
+      for (const delay of [0, 40, 100, 200]) {
+        if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay))
+        try { return parseBooleanFeedback(await readModuleValue(host, port, 'expression', entry.name)) }
+        catch (error) { if (!(error instanceof ModuleValueError) || error.status !== 404 || delay === 200) throw error }
+      }
+      return null
+    }
     catch (error) { this.cache.delete(key); throw error }
   }
 }

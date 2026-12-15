@@ -31,6 +31,9 @@ Open http://localhost:8080/ in a browser. On Windows PowerShell, use `Copy-Item 
 
 ## Documentation
 
+- [Production control PC: native Linux installation and operations manual](docs/production-control-pc.md)
+- [Optional Docker Compose deployment](deploy/production/README.md)
+
 - [Native module controls and production tools](docs/module-actions.md)
 - [Original Webpanel documentation](docs/upstream-readme.md) (historical; upstream downloads and branding do not describe Sidekick releases)
 - [Full development roadmap](docs/roadmap.md)

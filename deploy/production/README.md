@@ -1,4 +1,6 @@
-# Portable production control appliance
+# Optional Docker Compose deployment
+
+For integrated USB/audio production PCs, [native Ubuntu is the preferred architecture](../../docs/production-control-pc.md). This Compose deployment remains available for standalone services and simulation.
 
 Docker Compose V2 (2.17+ for inline Dockerfiles), Docker Desktop on Windows for development, Docker Engine on Linux for deployment. OBS stays native on Ant's Mac. No automatic firmware changes.
 

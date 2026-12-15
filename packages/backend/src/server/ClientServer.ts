@@ -279,6 +279,12 @@ export class ClientServer {
             .finally(() => this.actionHosts.delete(key))
         })
 
+      } else if (req.method === 'GET' && req.url?.split('?')[0] === '/api/module-values') {
+        const url=new URL(req.url!, 'http://localhost')
+        res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store')
+        let bindings: {hostId:string;label:string;name:string}[]
+        try { bindings=JSON.parse(url.searchParams.get('bindings')??'[]'); if(!Array.isArray(bindings)||bindings.length>32||bindings.some(b=>!b||typeof b.hostId!=='string'||typeof b.label!=='string'||typeof b.name!=='string'||b.label.length>256||b.name.length>512))throw Error() } catch {res.writeHead(400);res.end(JSON.stringify({error:'Invalid bindings'}));return}
+        void Promise.all(bindings.map(async b=>{const h=this.settings.hosts.find(x=>x.id===b.hostId);if(!h)return null;try{return await readModuleValue(h.host,h.httpPort??8000,b.label,b.name)}catch{return null}})).then(values=>{res.writeHead(200);res.end(JSON.stringify({values}))})
       } else if (req.method === 'GET' && ['/api/module-catalog', '/api/module-value'].includes(req.url?.split('?')[0] ?? '')) {
         const url = new URL(req.url!, 'http://localhost')
         const host = this.settings.hosts.find(h => h.id === url.searchParams.get('hostId'))

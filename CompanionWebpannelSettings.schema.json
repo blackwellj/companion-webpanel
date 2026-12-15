@@ -319,6 +319,9 @@
         },
         {
           "$ref": "#/$defs/MediaElement"
+        },
+        {
+          "$ref": "#/$defs/ProductionTool"
         }
       ]
     },
@@ -1422,6 +1425,102 @@
                   "type": "number",
                   "minimum": 25,
                   "maximum": 300
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ProductionTool": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/BaseElement"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "tool",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "productionTool"
+            },
+            "tool": {
+              "enum": [
+                "navigation",
+                "health",
+                "multiview"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "panelIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "hostIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "feeds": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "label",
+                  "url",
+                  "source"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "embed",
+                      "direct"
+                    ]
+                  },
+                  "tally": {
+                    "type": "object",
+                    "required": [
+                      "hostId",
+                      "label",
+                      "name"
+                    ],
+                    "properties": {
+                      "hostId": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }

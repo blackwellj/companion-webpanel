@@ -17,6 +17,8 @@ import { CanvasSettings } from './CanvasSettings'
 import { CompanionButtonProps } from './CompanionButtonProps'
 import { ShapeProps } from './ShapeProps'
 import { LabelProps } from './LabelProps'
+import {TemplateTools} from './TemplateTools'
+import {ProductionToolProps} from './ProductionToolProps'
 import { MediaProps } from './MediaProps'
 import { NativeStripProps } from './NativeStripProps'
 import { ModuleInputProps } from './ModuleInputProps'
@@ -221,6 +223,8 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
             </div>
           </>
         )
+      } else if(singleEl.type==='productionTool'){
+        specificContent=<>{specificContent}<ProductionToolProps element={singleEl} panelId={panel!.id}/></>
       } else if(singleEl.type==='media'){
         specificContent=<>{specificContent}<MediaProps element={singleEl} panelId={panel!.id}/></>
       } else if(singleEl.type==='nativeChannelStrip'){
@@ -295,6 +299,7 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
       </div>
       <div style={contentStyle}>
         {specificContent}
+          {panel&&<TemplateTools panel={panel} selected={selectedElements}/>}
       </div>
       {selectedElements.length > 0 && (
         <div style={{ padding: '10px 12px', borderTop: '1px solid #2a3344', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

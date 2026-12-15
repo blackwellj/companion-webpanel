@@ -35,3 +35,7 @@ Select an embedded media widget and use Crop and zoom in Properties. Top/right/b
 ## Channel generation and dynamics
 
 Generate channels from a configured strip using explicit parameter paths and channel placeholders. Each generated strip has a new identity; unselected values are unchanged. Dynamics slots include compressor threshold, ratio, attack, release and makeup, gate threshold, range, attack and release, enable buttons, and eight auxiliary sends. Bind them to supported Companion actions and variable readback. Master/group roles are labels and dedicated native bindings, not a DSP or linked fader engine.
+
+## Production tools and shared readback
+
+Add Page navigation / banks, Connection status or Video multiview from the element menu. Page navigation switches existing panels; use separate panels as mixer banks. Connection status reports existing Companion satellite session state, not individual equipment connectivity. Multiview supports up to 16 sources with configurable tally variable per source. Shared readback batches up to 32 variable requests into a single browser request and deduplicates identical variables; the backend still queries Companion HTTP per unique variable. Widget and surface template files preserve bindings and must be reviewed before use on another host. Import/export is available in Properties.

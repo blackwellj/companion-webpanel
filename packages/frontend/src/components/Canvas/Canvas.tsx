@@ -27,6 +27,7 @@ import { createMagneticSnapModifier } from '../../canvas/snapModifier'
 import { CompanionButtonElement } from '../Elements/CompanionButtonElement'
 import { ShapeElement } from '../Elements/ShapeElement'
 import { LabelElement } from '../Elements/LabelElement'
+import {ProductionTool} from '../Elements/ProductionTool'
 import { MediaWidget } from '../Elements/MediaWidget'
 import { NativeStrip } from '../Elements/NativeStrip'
 import { ModuleInput } from '../Elements/ModuleInput'
@@ -470,6 +471,8 @@ function renderInner(
       return <CompanionButtonElement element={el} mode={mode} sendPress={sendPress} isContained={isContained} />
     case 'shape':
       return <ShapeElement element={el} isContained={isContained} />
+    case 'productionTool':
+      return <ProductionTool element={el} mode={mode}/>
     case 'media':
       return <MediaWidget element={el} mode={mode}/>
     case 'nativeChannelStrip':

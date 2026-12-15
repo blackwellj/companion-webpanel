@@ -1,17 +1,7 @@
-import {useEffect,useState} from 'react'
-import {defaultLayerFor,stripControl,STRIP_LABELS,type NativeChannelStrip,type ModuleVariableBinding,type StripSlot} from '@cwp/shared'
+import {useLiveVariable as useVariable} from '../../utils/liveVariables'
+import {defaultLayerFor,stripControl,STRIP_LABELS,type NativeChannelStrip,type StripSlot} from '@cwp/shared'
 import {ModuleInput} from './ModuleInput'
 import {ModuleActionButton} from './ModuleActionButton'
-function useVariable(binding:ModuleVariableBinding|undefined,enabled:boolean,interval:number){
- const [value,setValue]=useState<string|null>(null)
- const key=JSON.stringify(binding??null)
- useEffect(()=>{
-  setValue(null);if(!binding||!enabled)return
-  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>
-  const poll=async()=>{try{const r=await fetch('/api/module-value?'+new URLSearchParams({hostId:binding.hostId,label:binding.label,name:binding.name}),{signal:controller.signal});if(!r.ok)throw Error();const data=await r.json();if(!controller.signal.aborted)setValue(String(data.value))}catch{if(!controller.signal.aborted)setValue(null)}if(!controller.signal.aborted)timer=setTimeout(poll,interval)}
-  void poll();return()=>{controller.abort();clearTimeout(timer)}
- },[key,enabled,interval]);return value
-}
 export function meterFraction(raw:string|null,min:number,max:number):number|null{
  if(raw===null||raw.trim()===''||max<=min)return null
  const value=Number(raw);return Number.isFinite(value)?Math.max(0,Math.min(1,(value-min)/(max-min))):null

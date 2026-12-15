@@ -318,6 +318,15 @@ export interface MediaElement extends BaseElement {
   crop?: MediaCrop
 }
 
+export interface ProductionTool extends BaseElement {
+ type:'productionTool'
+ tool:'navigation'|'health'|'multiview'
+ text:string
+ panelIds?:string[]
+ hostIds?:string[]
+ feeds?:{id:string;label:string;url:string;source:'embed'|'direct';tally?:ModuleVariableBinding}[]
+ columns?:number
+}
 export type AnyElement =
   | CompanionButtonElement
   | ShapeElement
@@ -326,6 +335,7 @@ export type AnyElement =
   | ModuleInputElement
   | NativeChannelStrip
   | MediaElement
+  | ProductionTool
   | MeterElement
   | ChannelStripElement
   | VirtualCompanionDeckElement

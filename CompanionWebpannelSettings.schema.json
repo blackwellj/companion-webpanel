@@ -1317,6 +1317,43 @@
             },
             "showHeader": {
               "type": "boolean"
+            },
+            "crop": {
+              "type": "object",
+              "required": [
+                "top",
+                "right",
+                "bottom",
+                "left",
+                "zoom"
+              ],
+              "properties": {
+                "top": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "right": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "bottom": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "left": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4096
+                },
+                "zoom": {
+                  "type": "number",
+                  "minimum": 25,
+                  "maximum": 300
+                }
+              }
             }
           }
         }

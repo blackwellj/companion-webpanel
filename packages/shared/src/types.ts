@@ -294,6 +294,13 @@ export interface VirtualCompanionDeckElement extends BaseElement {
   }
 }
 
+export interface MediaCrop {
+  top: number
+  right: number
+  bottom: number
+  left: number
+  zoom: number
+}
 export interface MediaElement extends BaseElement {
   type: 'media'
   mediaKind: 'video' | 'chat' | 'web'
@@ -304,6 +311,7 @@ export interface MediaElement extends BaseElement {
   muted?: boolean
   fit?: 'contain' | 'cover'
   showHeader?: boolean
+  crop?: MediaCrop
 }
 
 export type AnyElement =

@@ -23,6 +23,7 @@ directories:
 # Dateien die in das Package kommen (relativ zu packages/electron/)
 # build.mjs kopiert frontend/dist → packages/electron/frontend/ vor dem Packaging
 files:
+  - LICENSE
   - dist/**          # kompilierter Electron-Code (main.js, preload.js)
   - renderer/**      # startup.html
   - frontend/**      # Frontend PWA (von build.mjs kopiert)
@@ -37,10 +38,18 @@ win:
   target:
     - target: portable
       arch: [x64]
+    - target: nsis
+      arch: [x64]
   icon: packages/electron/assets/icon.ico
 
 portable:
   artifactName: "Sidekick-${version}.exe"
+
+nsis:
+  artifactName: "Sidekick-Setup-${version}-${arch}.exe"
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
 
 # macOS
 mac:
@@ -51,4 +60,5 @@ mac:
   category: public.app-category.utilities
 
 dmg:
+  artifactName: "Sidekick-${version}-${arch}.dmg"
   title: "Sidekick ${version}"

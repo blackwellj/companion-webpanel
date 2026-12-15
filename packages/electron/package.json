@@ -1,6 +1,6 @@
 {
   "name": "@cwp/electron",
-  "version": "1.6.0",
+  "version": "0.1.0-alpha.1",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
@@ -19,5 +19,7 @@
   },
   "dependencies": {
     "i18next": "^26.0.6"
-  }
+  },
+  "description": "Sidekick: independent production control surface for Companion",
+  "author": "James Blackwell"
 }

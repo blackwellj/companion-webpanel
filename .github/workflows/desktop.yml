@@ -1,0 +1,57 @@
+name: Desktop release candidates
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [playground]
+    paths:
+      - 'packages/**'
+      - 'package*.json'
+      - 'electron-builder.yml'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win --x64
+            platform: windows-x64
+          - os: macos-latest
+            target: --mac --arm64
+            platform: macos-arm64
+          - os: macos-latest
+            target: --mac --x64
+            platform: macos-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:electron
+      - run: npm run test --workspaces --if-present
+      - name: Include application licence
+        run: node -e "require('fs').copyFileSync('LICENSE','packages/electron/LICENSE')"
+      - name: Package unsigned candidate
+        run: npx --no-install electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never
+      - name: Record artifact checksums
+        run: node scripts/release-checksums.mjs release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sidekick-${{ matrix.platform }}-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/SHA256SUMS.txt

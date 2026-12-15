@@ -4,7 +4,7 @@
 
 An independent open source production control surface maintained by James Blackwell. Build a browser-based control desk for live events, broadcasting, streaming and AV systems using Bitfocus Companion.
 
-**Development status:** experimental; native module control is tested against Companion 5.1.4. Physical mixer performance and third-party embedded media require practical verification.
+**Development status:** pre-release alpha; native module control is tested against Companion 5.1.4. Physical mixer performance and third-party embedded media require practical verification.
 
 ## Features
 
@@ -22,10 +22,12 @@ Install Node.js 24 and connect to a Companion instance with its HTTP and Satelli
 ```sh
 npm ci
 npm run build
-npm start
+cp CompanionWebpannelSettings.example.json CompanionWebpannelSettings.json
+# Edit the host address in CompanionWebpannelSettings.json.
+SERVE_FRONTEND=1 npm start
 ```
 
-Open the address printed by the backend. The desktop wrapper can be built using `npm run build:electron`; platform installers are not yet published as Sidekick releases.
+Open http://localhost:8080/ in a browser. On Windows PowerShell, use `Copy-Item CompanionWebpannelSettings.example.json CompanionWebpannelSettings.json` and `$env:SERVE_FRONTEND='1'; npm start` instead of the equivalent shell commands above. Do not overwrite an existing settings file. The desktop wrapper can be built using `npm run build:electron`; platform installers are not yet published as Sidekick releases.
 
 ## Documentation
 
@@ -38,6 +40,10 @@ Open the address printed by the backend. The desktop wrapper can be built using 
 
 Sidekick is derived from [Companion Webpanel](https://github.com/mairginter/companion-webpanel), originally developed by mairginter. Original source history, copyright notices and the [GNU GPL version 3 licence](LICENSE) are retained. This fork is independently maintained and is not an official Bitfocus product. Modified source is distributed under the existing GPL terms.
 
-## Support
+## Testing and contributing
 
-Report Sidekick-specific issues in this repository. Do not report experimental fork-specific behaviour to the original project unless reproduced there.
+See [alpha testing](docs/alpha-testing.md), [contributing](CONTRIBUTING.md), and [known limitations](docs/alpha-testing.md#known-limitations). GitHub issue tracking must be enabled by the maintainer before issues can be submitted. Sidekick-specific problems belong here, not in the original project.
+
+## Downloads
+
+No public Sidekick binaries have been released yet. The desktop packaging workflow generates candidate artifacts for maintainers to verify before publication. See [release procedure](docs/releases.md).

@@ -31,3 +31,7 @@ Add Stream video, Stream chat or Web widget on the same canvas as mixer controls
 ### Cropping embedded pages
 
 Select an embedded media widget and use Crop and zoom in Properties. Top/right/bottom/left are unscaled source CSS pixels; zoom is 25–300%. The iframe viewport expands by the cropped amount, then scales and translates inside the clipped widget. The visible portion stays interactive. Live crop preview uses the actual widget dimensions and does not load external pages until explicitly opened. Reset restores an uncropped 100% view. These settings persist with the panel. Responsive websites may reflow as the viewport changes; this is viewport cropping, not DOM manipulation or bypassing embedding restrictions. Direct video still uses its existing fit controls.
+
+## Channel generation and dynamics
+
+Generate channels from a configured strip using explicit parameter paths and channel placeholders. Each generated strip has a new identity; unselected values are unchanged. Dynamics slots include compressor threshold, ratio, attack, release and makeup, gate threshold, range, attack and release, enable buttons, and eight auxiliary sends. Bind them to supported Companion actions and variable readback. Master/group roles are labels and dedicated native bindings, not a DSP or linked fader engine.

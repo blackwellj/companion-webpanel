@@ -1255,11 +1255,81 @@
                 },
                 "eqEnable": {
                   "$ref": "#/$defs/ModuleActionElement"
+                },
+                "compressor": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "gate": {
+                  "$ref": "#/$defs/ModuleActionElement"
+                },
+                "compThreshold": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "compRatio": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "compAttack": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "compRelease": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "compMakeup": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "gateThreshold": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "gateAttack": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "gateRelease": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "gateRange": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux1": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux2": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux3": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux4": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux5": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux6": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux7": {
+                  "$ref": "#/$defs/ModuleInputElement"
+                },
+                "aux8": {
+                  "$ref": "#/$defs/ModuleInputElement"
                 }
               }
             },
             "showEq": {
               "type": "boolean"
+            },
+            "showDynamics": {
+              "type": "boolean"
+            },
+            "showAux": {
+              "type": "boolean"
+            },
+            "stripRole": {
+              "enum": [
+                "channel",
+                "group",
+                "master"
+              ]
             }
           }
         }

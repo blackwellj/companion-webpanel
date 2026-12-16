@@ -27,6 +27,7 @@ vi.mock('ws', () => {
       setMockWs(this)
     }
     send(data: string) { (this as any).sent.push(data) }
+    terminate() { this.close() }
     close() { (this as any).readyState = 3; (this as any).emit('close') }
   }
   return { default: MockWebSocket, WebSocket: MockWebSocket }
@@ -150,4 +151,54 @@ describe('SatelliteClient', () => {
     expect(addSub).toContain('BITMAP=72 COLORS=hex TEXT=true TEXT_STYLE=true')
     expect(addSub).not.toMatch(/ STYLE=/)
   })
+})
+
+it('closes and reconnects at a fixed deadline without a PONG', () => {
+  vi.useFakeTimers()
+  try {
+    const subject = new SatelliteClient('review', '127.0.0.1', 16623)
+    subject.start()
+    const ws = getMockWs()
+    ws.emit('open')
+    ws.emit('message', 'BEGIN CompanionVersion="5.0.0" ApiVersion="1.12.0"\nCAPS SUBSCRIPTIONS=1\n')
+    expect(subject.getStatus()).toBe('connected')
+    vi.advanceTimersByTime(7999)
+    expect(ws.sent.filter((line: string) => line.startsWith('PING '))).toHaveLength(1)
+    expect(ws.readyState).toBe(1)
+    vi.advanceTimersByTime(1)
+    expect(ws.readyState).toBe(3)
+    expect(subject.getStatus()).toBe('stale')
+    vi.advanceTimersByTime(1000)
+    expect(getMockWs()).not.toBe(ws)
+  } finally { vi.clearAllTimers(); vi.useRealTimers() }
+})
+
+it('times out when a socket opens without completing the Companion handshake', () => {
+  vi.useFakeTimers()
+  try {
+    const subject = new SatelliteClient('review', '127.0.0.1', 16623)
+    subject.start()
+    const ws = getMockWs()
+    ws.emit('open')
+    vi.advanceTimersByTime(8000)
+    expect(ws.readyState).toBe(3)
+    expect(subject.getStatus()).toBe('stale')
+  } finally { vi.clearAllTimers(); vi.useRealTimers() }
+})
+
+it('keeps a responsive link open as each probe is answered', () => {
+  vi.useFakeTimers()
+  try {
+    const subject = new SatelliteClient('review', '127.0.0.1', 16623)
+    subject.start()
+    const ws = getMockWs()
+    ws.emit('open')
+    ws.emit('message', 'BEGIN CompanionVersion="5.0.0" ApiVersion="1.12.0"\nCAPS SUBSCRIPTIONS=1\n')
+    for (let index = 0; index < 10; index++) {
+      vi.advanceTimersByTime(2000)
+      ws.emit('message', ws.sent.at(-1).replace('PING', 'PONG'))
+    }
+    expect(subject.getStatus()).toBe('connected')
+    expect(ws.sent.filter((line: string) => line.startsWith('PING '))).toHaveLength(10)
+  } finally { vi.clearAllTimers(); vi.useRealTimers() }
 })

@@ -8,6 +8,7 @@
  *
  * onConfirm liefert ein fertiges VirtualCompanionDeckElement (ohne id) zurück.
  */
+import { generateDeviceId } from '../../utils/editorIds'
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { VirtualCompanionDeckElement } from '@cwp/shared'
@@ -21,13 +22,6 @@ interface Props {
 }
 
 type Step = 1 | 2 | 3
-
-function generateDeviceId(): string {
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(4)))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('')
-  return `cwp-${hex}`
-}
 
 export function VirtualCompanionDeckWizard({ canvasPos, onConfirm, onClose }: Props) {
   const { t } = useTranslation()

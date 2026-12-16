@@ -10,16 +10,18 @@
  *  - mDNS-Discovery: Browse läuft nur solange das Modal offen ist (Browse-on-demand);
  *    gefundene Companion-5.0-Instanzen erscheinen mit „+"-Button zum Übernehmen
  */
+import { newId } from '../../utils/editorIds'
 import React, { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../store/useAppStore'
 import { DiscoveredHost, HostProfile, Settings } from '@cwp/shared'
+import { referencesHost } from './hostReferences'
 
 type SessionStatus = 'connecting' | 'connected' | 'stale' | 'error' | 'caps-disabled'
 
 interface Props {
   onClose: () => void
-  saveSettings: (settings: Settings) => void
+  saveSettings: (settings: Settings) => Promise<boolean>
 }
 
 // ─── Style-Helpers ──────────────────────────────────────────────────────────
@@ -360,11 +362,13 @@ interface HostEditModalProps {
   host: HostProfile | null        // null = neuer Host
   /** Vorbefüllung für neue Hosts (z.B. aus mDNS-Discovery) — nur bei host === null verwendet */
   prefill?: Partial<Omit<HostProfile, 'id'>>
+  submitting: boolean
+  saveError: boolean
   onSave: (host: HostProfile) => void
   onCancel: () => void
 }
 
-function HostEditModal({ host, prefill, onSave, onCancel }: HostEditModalProps) {
+function HostEditModal({ host, prefill, submitting, saveError, onSave, onCancel }: HostEditModalProps) {
   const { t } = useTranslation()
   const [formValue, setFormValue] = useState<Omit<HostProfile, 'id'>>(
     host
@@ -375,12 +379,13 @@ function HostEditModal({ host, prefill, onSave, onCancel }: HostEditModalProps) 
       : { ...emptyHost(), ...prefill }
   )
 
+  const [id] = useState(() => host?.id ?? newId())
   const isNew = host === null
-  const canSave = formValue.name.trim() !== '' && formValue.host.trim() !== ''
+  const canSave = !submitting && formValue.name.trim() !== '' && formValue.host.trim() !== ''
 
   function handleSave() {
     if (!canSave) return
-    onSave({ id: host?.id ?? crypto.randomUUID(), ...formValue })
+    onSave({ id, ...formValue })
   }
 
   return (
@@ -406,7 +411,10 @@ function HostEditModal({ host, prefill, onSave, onCancel }: HostEditModalProps) 
 
         {/* Body */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
-          <HostForm value={formValue} onChange={setFormValue} />
+          <fieldset disabled={submitting} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <HostForm value={formValue} onChange={setFormValue} />
+          </fieldset>
+          {saveError && <p role="alert">{t("hostManager.retrySave")}</p>}
         </div>
 
         {/* Footer */}
@@ -430,11 +438,13 @@ function HostEditModal({ host, prefill, onSave, onCancel }: HostEditModalProps) 
 interface DeleteDialogProps {
   hostName: string
   refCount: number
+  submitting: boolean
+  saveError: boolean
   onConfirm: (deleteRefs: boolean) => void
   onCancel: () => void
 }
 
-function DeleteDialog({ hostName, refCount, onConfirm, onCancel }: DeleteDialogProps) {
+function DeleteDialog({ hostName, refCount, submitting, saveError, onConfirm, onCancel }: DeleteDialogProps) {
   const { t } = useTranslation()
   const [deleteRefs, setDeleteRefs] = useState(false)
 
@@ -448,6 +458,7 @@ function DeleteDialog({ hostName, refCount, onConfirm, onCancel }: DeleteDialogP
           <p style={{ margin: 0, fontSize: 14, color: '#e9edf2' }}>
             Host <strong>"{hostName}"</strong> {t('hostManager.confirmDelete')}
           </p>
+          {saveError && <p role="alert">{t("hostManager.retrySave")}</p>}
           {refCount > 0 && (
             <>
               <p style={{ margin: 0, fontSize: 13, color: '#ff8a3d' }}>
@@ -457,6 +468,7 @@ function DeleteDialog({ hostName, refCount, onConfirm, onCancel }: DeleteDialogP
                 <input
                   type="checkbox"
                   checked={deleteRefs}
+                  disabled={submitting}
                   onChange={(e) => setDeleteRefs(e.target.checked)}
                   style={{ width: 16, height: 16, accentColor: '#ff5a5f' }}
                 />
@@ -469,7 +481,7 @@ function DeleteDialog({ hostName, refCount, onConfirm, onCancel }: DeleteDialogP
         </div>
         <div style={FOOTER}>
           <button style={btnSecondary} onClick={onCancel}>{t('hostManager.cancel')}</button>
-          <button style={btnDanger} onClick={() => onConfirm(deleteRefs)}>{t('hostManager.deleteHost')}</button>
+          <button style={btnDanger} disabled={submitting} onClick={() => onConfirm(deleteRefs)}>{t('hostManager.deleteHost')}</button>
         </div>
       </div>
     </div>
@@ -488,6 +500,8 @@ export function HostManagerModal({ onClose, saveSettings }: Props) {
   // Welcher Host wird gerade bearbeitet (null = keiner, 'new' = neuer Host, HostProfile = vorhandener Host)
   const [editTarget, setEditTarget] = useState<HostProfile | null | 'new'>(null)
   const [deleteTarget, setDeleteTarget] = useState<HostProfile | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [saveError, setSaveError] = useState(false)
   // Vorbefüllung fürs Edit-Modal wenn ein Discovery-Treffer übernommen wird
   const [prefill, setPrefill] = useState<Partial<Omit<HostProfile, 'id'>> | undefined>(undefined)
 
@@ -510,17 +524,18 @@ export function HostManagerModal({ onClose, saveSettings }: Props) {
   function refCount(hostId: string): number {
     return s.panels.reduce((count, panel) =>
       count + panel.elements.filter(
-        (el) => el.type === 'companionButton' && (el as any).ref?.hostId === hostId,
+        (el) => referencesHost(el, hostId),
       ).length,
       0,
     )
   }
 
-  function openAdd() { setPrefill(undefined); setEditTarget('new') }
-  function openEdit(host: HostProfile) { setPrefill(undefined); setEditTarget(host) }
+  function openAdd() { setSaveError(false); setPrefill(undefined); setEditTarget('new') }
+  function openEdit(host: HostProfile) { setSaveError(false); setPrefill(undefined); setEditTarget(host) }
 
   // Discovery-Treffer übernehmen: Edit-Modal mit Name/IP/Port vorbefüllt öffnen
   function openAddDiscovered(d: DiscoveredHost) {
+    setSaveError(false)
     setPrefill({ name: d.name, host: d.address, satellite: { wsPort: d.port } })
     setEditTarget('new')
   }
@@ -530,16 +545,26 @@ export function HostManagerModal({ onClose, saveSettings }: Props) {
     (d) => !hosts.some((h) => h.host === d.address),
   )
 
+  async function submit(next: Settings, close: () => void) {
+    if (submitting) return
+    setSubmitting(true)
+    setSaveError(false)
+    try {
+      if (await saveSettings(next)) close()
+      else setSaveError(true)
+    } finally { setSubmitting(false) }
+  }
+
   function handleEditSave(savedHost: HostProfile) {
     const isNew = !s.hosts.some((h) => h.id === savedHost.id)
     const next: Settings = isNew
       ? { ...s, hosts: [...s.hosts, savedHost] }
       : { ...s, hosts: s.hosts.map((h) => (h.id === savedHost.id ? savedHost : h)) }
-    saveSettings(next)
-    setEditTarget(null)
+    void submit(next, () => setEditTarget(null))
   }
 
   function confirmDelete(host: HostProfile) {
+    setSaveError(false)
     setDeleteTarget(host)
   }
 
@@ -550,12 +575,12 @@ export function HostManagerModal({ onClose, saveSettings }: Props) {
       ? s.panels.map((p) => ({
           ...p,
           elements: p.elements.filter(
-            (el) => !(el.type === 'companionButton' && (el as any).ref?.hostId === deleteTarget.id),
+            (el) => !referencesHost(el, deleteTarget.id),
           ),
         }))
       : s.panels
-    saveSettings({ ...s, hosts: newHosts, panels: newPanels })
-    setDeleteTarget(null)
+    const activeHostId = s.activeHostId === deleteTarget.id ? (newHosts[0]?.id ?? '') : s.activeHostId
+    void submit({ ...s, activeHostId, hosts: newHosts, panels: newPanels }, () => setDeleteTarget(null))
   }
 
   return (
@@ -749,6 +774,8 @@ export function HostManagerModal({ onClose, saveSettings }: Props) {
         <DeleteDialog
           hostName={deleteTarget.name}
           refCount={refCount(deleteTarget.id)}
+          submitting={submitting}
+          saveError={saveError}
           onConfirm={doDelete}
           onCancel={() => setDeleteTarget(null)}
         />
@@ -759,6 +786,8 @@ export function HostManagerModal({ onClose, saveSettings }: Props) {
         <HostEditModal
           host={editTarget === 'new' ? null : editTarget}
           prefill={prefill}
+          submitting={submitting}
+          saveError={saveError}
           onSave={handleEditSave}
           onCancel={() => setEditTarget(null)}
         />

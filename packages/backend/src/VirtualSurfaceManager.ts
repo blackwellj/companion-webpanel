@@ -9,12 +9,12 @@
  *  - Status-Events → vSessionStatus an Frontend broadcasen
  *  - getSnapshot(deviceId): vSnapshot-Daten aus StateStore lesen (für neue WS-Clients)
  */
-import { Settings, VirtualCompanionDeckElement, VDeltaMessage, VDeltaBatchMessage, VSessionStatusMessage } from '@cwp/shared'
+import { Settings, VirtualCompanionDeckElement, VDeltaMessage, VDeltaBatchMessage, VSessionStatusMessage, VSnapshotMessage } from '@cwp/shared'
 import { VirtualSurfaceSession } from './satellite/VirtualSurfaceSession'
 import type { VirtualSurfaceStatus } from './satellite/VirtualSurfaceSession'
 import { StateStore } from './state/StateStore'
 
-type BroadcastFn = (msg: VDeltaBatchMessage | VSessionStatusMessage) => void
+type BroadcastFn = (msg: VDeltaBatchMessage | VSessionStatusMessage | VSnapshotMessage) => void
 
 /**
  * Orchestriert VirtualSurfaceSession-Instanzen.
@@ -25,8 +25,9 @@ const BATCH_WINDOW_MS = 30
 
 export class VirtualSurfaceManager {
   private sessions = new Map<string, VirtualSurfaceSession>()
-  /** Speichert Grid-Parameter + Host pro Session für Änderungs-Erkennung */
-  private sessionGrids = new Map<string, { cols: number; rows: number; hostId: string }>()
+  private sessionConfig = new Map<string, string>()
+  private stopping = new Map<string, Promise<void>>()
+  private latest: Settings | null = null
   private store: StateStore
   private broadcast: BroadcastFn
 
@@ -46,44 +47,37 @@ export class VirtualSurfaceManager {
    * Wird nach jedem Settings-Save und beim Start aufgerufen.
    */
   sync(settings: Settings): void {
-    // Alle virtualCompanionDeck-Elemente aus allen Panels sammeln
-    const desired = new Map<string, VirtualCompanionDeckElement>()
+    this.latest = settings
+    const desired = new Map<string, { element: VirtualCompanionDeckElement; config: string }>()
     for (const panel of settings.panels) {
-      for (const el of panel.elements) {
-        if (el.type === 'virtualCompanionDeck') {
-          desired.set(el.deviceId, el)
-        }
+      for (const element of panel.elements) {
+        if (element.type !== 'virtualCompanionDeck') continue
+        const host = settings.hosts.find(h => h.id === element.hostId)
+        if (!host || host.autoConnect === false) continue
+        const config = JSON.stringify([host.id, host.host, host.satellite.wsPort,
+          element.surfaceName, element.grid.cols, element.grid.rows])
+        desired.set(element.deviceId, { element, config })
       }
     }
 
-    // Entfernte Sessions stoppen
     for (const [deviceId, session] of this.sessions) {
-      if (!desired.has(deviceId)) {
-        session.stop().catch(() => {})
-        this.store.clearVirtualKeys(deviceId)
-        this.sessions.delete(deviceId)
-        this.sessionGrids.delete(deviceId)
-      }
+      if (desired.get(deviceId)?.config === this.sessionConfig.get(deviceId)) continue
+      this.sessions.delete(deviceId)
+      this.sessionConfig.delete(deviceId)
+      this.clearKeys(deviceId)
+      this.broadcast({ t: 'vSessionStatus', deviceId, status: 'stale' })
+      // Remove the old registration before reusing the same device ID.
+      const stopped = session.stop().catch(() => {}).then(() => {
+        this.stopping.delete(deviceId)
+        if (this.latest) this.sync(this.latest)
+      })
+      this.stopping.set(deviceId, stopped)
     }
 
-    // Neue Sessions starten — oder bestehende neu starten wenn Grid/Host geändert wurde
-    for (const [deviceId, el] of desired) {
-      if (this.sessions.has(deviceId)) {
-        // Prüfen ob Grid oder Host geändert — dann Session neu starten
-        const oldGrid = this.sessionGrids.get(deviceId)
-        const gridChanged = !oldGrid
-          || oldGrid.cols !== el.grid.cols
-          || oldGrid.rows !== el.grid.rows
-          || oldGrid.hostId !== el.hostId
-        if (gridChanged) {
-          this.sessions.get(deviceId)!.stop().catch(() => {})
-          this.store.clearVirtualKeys(deviceId)
-          this.sessions.delete(deviceId)
-          this.sessionGrids.delete(deviceId)
-          this.createSession(el, settings)
-        }
-      } else {
-        this.createSession(el, settings)
+    for (const [deviceId, { element, config }] of desired) {
+      if (!this.sessions.has(deviceId) && !this.stopping.has(deviceId)) {
+        this.sessionConfig.set(deviceId, config)
+        this.createSession(element, settings)
       }
     }
   }
@@ -132,9 +126,11 @@ export class VirtualSurfaceManager {
       this.batchTimer = null
     }
     this.deltaBuffer = []
-    await Promise.all([...this.sessions.values()].map(s => s.stop()))
+    this.latest = null
+    const sessions = [...this.sessions.values()]
     this.sessions.clear()
-    this.sessionGrids.clear()
+    this.sessionConfig.clear()
+    await Promise.all([...this.stopping.values(), ...sessions.map(session => session.stop())])
   }
 
   // ─── Private ───────────────────────────────────────────────────────────────
@@ -149,6 +145,13 @@ export class VirtualSurfaceManager {
     const deltas = this.deltaBuffer
     this.deltaBuffer = []
     this.broadcast({ t: 'vDeltaBatch', deltas })
+  }
+
+  private clearKeys(deviceId: string): void {
+    this.store.clearVirtualKeys(deviceId)
+    // A queued delta from before KEYS-CLEAR must not resurrect an old key.
+    this.deltaBuffer = this.deltaBuffer.filter(delta => delta.deviceId !== deviceId)
+    this.broadcast({ t: 'vSnapshot', deviceId, keys: {} })
   }
 
   private createSession(el: VirtualCompanionDeckElement, settings: Settings): void {
@@ -168,6 +171,7 @@ export class VirtualSurfaceManager {
     )
 
     session.on('keyState', (keyIndex: number, state: Partial<import('@cwp/shared').KeyState>) => {
+      if (this.sessions.get(el.deviceId) !== session) return
       const delta = this.store.setVirtualKey(el.deviceId, keyIndex, state)
       if (delta) {
         // Delta in Puffer legen — nach BATCH_WINDOW_MS gebündelt senden
@@ -178,13 +182,17 @@ export class VirtualSurfaceManager {
       }
     })
 
+    session.on('keysClear', () => {
+      if (this.sessions.get(el.deviceId) === session) this.clearKeys(el.deviceId)
+    })
+
     session.on('status', (status: VirtualSurfaceStatus) => {
+      if (this.sessions.get(el.deviceId) !== session) return
+      if (status !== 'connected') this.clearKeys(el.deviceId)
       this.broadcast({ t: 'vSessionStatus', deviceId: el.deviceId, status })
     })
 
     this.sessions.set(el.deviceId, session)
-    // Grid-Parameter für spätere Änderungs-Erkennung merken
-    this.sessionGrids.set(el.deviceId, { cols: el.grid.cols, rows: el.grid.rows, hostId: el.hostId })
     session.start()
   }
 }

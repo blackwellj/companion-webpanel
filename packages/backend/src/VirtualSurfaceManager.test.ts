@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { VirtualSurfaceManager } from './VirtualSurfaceManager'
 import { StateStore } from './state/StateStore'
-import type { Settings, VirtualCompanionDeckElement, VDeltaBatchMessage, VSessionStatusMessage } from '@cwp/shared'
+import type { Settings, VirtualCompanionDeckElement, VDeltaBatchMessage, VSessionStatusMessage, VSnapshotMessage } from '@cwp/shared'
 
 // Wir mocken VirtualSurfaceSession komplett
 const mockStart = vi.fn()
@@ -38,13 +38,13 @@ const makeDeckElement = (): VirtualCompanionDeckElement => ({
 
 describe('VirtualSurfaceManager', () => {
   let store: StateStore
-  let broadcast: (msg: VDeltaBatchMessage | VSessionStatusMessage) => void
+  let broadcast: (msg: VDeltaBatchMessage | VSessionStatusMessage | VSnapshotMessage) => void
   let manager: VirtualSurfaceManager
 
   beforeEach(() => {
     vi.clearAllMocks()
     store = new StateStore()
-    broadcast = vi.fn() as (msg: VDeltaBatchMessage | VSessionStatusMessage) => void
+    broadcast = vi.fn() as (msg: VDeltaBatchMessage | VSessionStatusMessage | VSnapshotMessage) => void
     manager = new VirtualSurfaceManager(store, broadcast)
   })
 
@@ -70,4 +70,52 @@ describe('VirtualSurfaceManager', () => {
     await manager.stop()
     expect(mockStop).toHaveBeenCalledTimes(1)
   })
+})
+
+it('restarts a registered deck after its existing host endpoint changes', async () => {
+  vi.clearAllMocks()
+  const manager = new VirtualSurfaceManager(new StateStore(), vi.fn())
+  const settings = makeSettings([makeDeckElement()])
+  manager.sync(settings)
+  manager.sync({ ...settings, hosts: settings.hosts.map(h => ({ ...h, satellite: { wsPort: 19991 } })) })
+  expect(mockStop).toHaveBeenCalledTimes(1)
+  expect(mockStart).toHaveBeenCalledTimes(1)
+  await vi.waitFor(() => expect(mockStart).toHaveBeenCalledTimes(2))
+  await manager.stop()
+})
+
+it('stops virtual decks when their host is disconnected; reconnects when enabled', async () => {
+  vi.clearAllMocks()
+  const broadcast = vi.fn()
+  const manager = new VirtualSurfaceManager(new StateStore(), broadcast)
+  const settings = makeSettings([makeDeckElement()])
+  manager.sync(settings)
+  manager.sync({ ...settings, hosts: settings.hosts.map(h => ({ ...h, autoConnect: false })) })
+  expect(mockStop).toHaveBeenCalledTimes(1)
+  expect(manager.getAllStatuses()).toEqual([])
+  expect(broadcast).toHaveBeenCalledWith({ t: 'vSessionStatus', deviceId: makeDeckElement().deviceId, status: 'stale' })
+  manager.sync(settings)
+  await vi.waitFor(() => expect(mockStart).toHaveBeenCalledTimes(2))
+  await manager.stop()
+})
+
+it('clears cached keys and discards old queued deltas before broadcasting new keys', async () => {
+  vi.clearAllMocks()
+  vi.useFakeTimers()
+  try {
+    const broadcast = vi.fn()
+    const manager = new VirtualSurfaceManager(new StateStore(), broadcast)
+    const deck = makeDeckElement()
+    manager.sync(makeSettings([deck]))
+    const keyState = mockOn.mock.calls.find(args => args[0] === 'keyState')?.[1]
+    const keysClear = mockOn.mock.calls.find(args => args[0] === 'keysClear')?.[1]
+    keyState(0, { text: 'LIVE' })
+    keysClear()
+    expect(manager.getAllSnapshots()).toEqual([{ deviceId: deck.deviceId, keys: {} }])
+    expect(broadcast).toHaveBeenCalledWith({ t: 'vSnapshot', deviceId: deck.deviceId, keys: {} })
+    keyState(1, { text: 'NEW' })
+    vi.advanceTimersByTime(30)
+    expect(broadcast).toHaveBeenLastCalledWith({ t: 'vDeltaBatch', deltas: [{ t: 'vDelta', deviceId: deck.deviceId, keyIndex: 1, text: 'NEW' }] })
+    await manager.stop()
+  } finally { vi.useRealTimers() }
 })

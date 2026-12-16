@@ -25,3 +25,16 @@ This page tracks the 15 December 2026 product audit, not a specific operator’s
 ## Persisted settings API
 
 An editor using the API reads `GET /api/settings` and supplies its `ETag` as `If-Match` when posting the next revision. Use the new response ETag after a successful save. A stale revision gets an HTTP 412 conflict; a missing precondition gets HTTP 428. Reload and decide how to merge rather than retrying a stale payload blindly.
+
+## Follow-up audit: Companion connection, cues and editing
+
+| Regression fixed | Coverage |
+|---|---|
+| Silent Companion connection stalls no longer reset the PONG deadline. An incomplete initial handshake also times out. | Mock transport with no replies, responsive replies, and no handshake; both Satellite clients. |
+| Virtual decks honor disconnect, host endpoint, and grid/name changes. Ordinary button sessions now honor endpoint changes and host removal. | Lifecycle tests for reconnect, endpoint replacement, and removal without dispatch to an obsolete host. |
+| Virtual decks honor KEYS-CLEAR and discard deltas queued before the reset, so a stale LIVE key cannot reappear. | Clear, batched update, cache, and snapshot regressions. |
+| Deck copies and imported templates receive distinct device IDs. Editor creation works when randomUUID is unavailable over plain HTTP. | Store and widget tests with missing secure-context API and independent deck identity. |
+| Right, middle, and secondary pointer presses do not fire Companion cues. | Primary press/release, mismatched pointer, cancellation and unmount tests. |
+| Host edit and delete dialogs remain open when the save is not accepted. Host removal warns about dependent widgets, not just ordinary buttons. | Modal tests for failed-save retry and a host referenced only by a meter. |
+
+Use a disposable profile for rehearsal tests. This does not validate the physical XR18 or live Venue.fan event playback.

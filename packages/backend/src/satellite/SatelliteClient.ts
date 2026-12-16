@@ -29,6 +29,7 @@ const BACKOFF_MS = [1000, 2000, 4000, 8000, 16000, 30000]
 
 // Keepalive: Client sendet PING, Companion antwortet mit PONG.
 // Ohne regelmäßige PINGs schließt Companion die Verbindung nach ~5-7s idle.
+const HANDSHAKE_TIMEOUT_MS = 8000
 const KEEPALIVE_INTERVAL_MS = 2000
 const KEEPALIVE_TIMEOUT_MS  = 6000
 
@@ -90,6 +91,7 @@ export class SatelliteClient extends EventEmitter {
 
   private reconnectTimer: NodeJS.Timeout | null = null
   private reconnectAttempt = 0
+  private handshakeTimer: NodeJS.Timeout | null = null
   private keepaliveTimer: NodeJS.Timeout | null = null
   private keepaliveTimeoutTimer: NodeJS.Timeout | null = null
 
@@ -187,15 +189,17 @@ export class SatelliteClient extends EventEmitter {
     this.capsNonsquare = false
 
     const url = `ws://${this.host}:${this.port}`
-    const socket = new WebSocket(url)
+    const socket = new WebSocket(url, { handshakeTimeout: HANDSHAKE_TIMEOUT_MS })
     this.ws = socket
 
     socket.on('open', () => {
-      this.reconnectAttempt = 0
+      if (this.ws !== socket || this.destroyed) return
+      this.handshakeTimer = setTimeout(() => socket.terminate(), HANDSHAKE_TIMEOUT_MS)
       // Kein ADD-DEVICE — wir warten auf BEGIN + CAPS vom Server
     })
 
     socket.on('message', (data: WebSocket.RawData) => {
+      if (this.ws !== socket || this.destroyed) return
       const chunk = data.toString()
       // Zeilenbasiertes Protokoll — mehrere Zeilen pro WS-Frame möglich
       this.lineBuffer += chunk
@@ -214,20 +218,19 @@ export class SatelliteClient extends EventEmitter {
     })
 
     socket.on('close', () => {
+      if (this.ws !== socket) return
+      this.ws = null
       this.clearTimers()
       if (!this.destroyed) {
-        this.setStatus('stale')
+        if (this.status !== 'error') this.setStatus('stale')
         this.scheduleReconnect()
       }
     })
 
     socket.on('error', (err: Error) => {
+      if (this.ws !== socket || this.destroyed) return
       console.error(`[SatelliteClient ${this.hostId}] WebSocket-Fehler: ${err.message}`)
-      this.clearTimers()
-      if (!this.destroyed) {
-        this.setStatus('error')
-        this.scheduleReconnect()
-      }
+      this.setStatus('error')
     })
   }
 
@@ -250,7 +253,7 @@ export class SatelliteClient extends EventEmitter {
       // Companion sendet PING — Payload echoen (Protokoll-Anforderung)
       const payload = line.length > 5 ? line.slice(5) : ''
       this.sendLine(payload ? `PONG ${payload}` : 'PONG')
-    } else if (line.startsWith('PONG')) {
+    } else if (line === 'PONG' || line.startsWith('PONG ')) {
       // Antwort auf unseren PING — Timeout-Timer abbrechen
       if (this.keepaliveTimeoutTimer) {
         clearTimeout(this.keepaliveTimeoutTimer)
@@ -285,6 +288,7 @@ export class SatelliteClient extends EventEmitter {
     // CAPS SUBSCRIPTIONS=0   → deaktiviert, User muss in Companion Settings aktivieren
     const params = parseParams(line.slice('CAPS '.length))
     const subsEnabled = params['SUBSCRIPTIONS']
+    this.finishHandshake()
 
     if (subsEnabled === '0') {
       console.error(
@@ -308,16 +312,22 @@ export class SatelliteClient extends EventEmitter {
     this.startKeepalive()
   }
 
+  private finishHandshake(): void {
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer)
+    this.handshakeTimer = null
+    this.reconnectAttempt = 0
+  }
+
   private startKeepalive(): void {
+    const socket = this.ws
+    if (!socket || this.keepaliveTimer) return
     this.keepaliveTimer = setInterval(() => {
-      this.sendLine(`PING ${Date.now()}`)
-      // Alten Timeout clearen bevor neuer gesetzt wird — sonst orphaned Timer bei Jitter
-      if (this.keepaliveTimeoutTimer) clearTimeout(this.keepaliveTimeoutTimer)
-      // Wenn kein PONG innerhalb KEEPALIVE_TIMEOUT_MS → Verbindung schließen
+      // Only one PING may be outstanding; a second PING must not extend the deadline.
+      if (this.keepaliveTimeoutTimer) return
       this.keepaliveTimeoutTimer = setTimeout(() => {
-        console.warn(`[SatelliteClient ${this.hostId}] PONG Timeout — reconnect`)
-        this.ws?.close()
+        if (this.ws === socket) socket.terminate()
       }, KEEPALIVE_TIMEOUT_MS)
+      this.sendLine(`PING ${Date.now()}`)
     }, KEEPALIVE_INTERVAL_MS)
   }
 
@@ -407,6 +417,7 @@ export class SatelliteClient extends EventEmitter {
   }
 
   private clearTimers(): void {
+    if (this.handshakeTimer) { clearTimeout(this.handshakeTimer); this.handshakeTimer = null }
     if (this.keepaliveTimer) { clearInterval(this.keepaliveTimer); this.keepaliveTimer = null }
     if (this.keepaliveTimeoutTimer) { clearTimeout(this.keepaliveTimeoutTimer); this.keepaliveTimeoutTimer = null }
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null }

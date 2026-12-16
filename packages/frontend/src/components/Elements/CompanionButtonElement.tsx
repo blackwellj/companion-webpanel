@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useMemo } from 'react'
+import { usePrimaryCuePointer } from './usePrimaryCuePointer'
+import React, { useCallback, useMemo } from 'react'
 import { CompanionButtonElement as CompanionButtonElementType, defaultLayerFor } from '@cwp/shared'
 import { useAppStore } from '../../store/useAppStore'
 import i18n from '../../i18n'
@@ -65,25 +66,10 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
   const isStale = sessionStatus === 'stale' || sessionStatus === 'error'
   const hasData = !!keyState?.bgColor || !!keyState?.bitmap || !!keyState?.text
 
-  const [pressed, setPressed] = useState(false)
-
-  const handlePointerDown = useCallback(() => {
-    if (mode !== 'view') return
-    setPressed(true)
-    sendPress(ref.hostId, ref.page, ref.row, ref.col, true)
-  }, [mode, ref, sendPress])
-
-  const handlePointerUp = useCallback(() => {
-    if (mode !== 'view' || !pressed) return
-    setPressed(false)
-    sendPress(ref.hostId, ref.page, ref.row, ref.col, false)
-  }, [mode, ref, sendPress, pressed])
-
-  const handlePointerLeave = useCallback(() => {
-    if (mode !== 'view' || !pressed) return
-    setPressed(false)
-    sendPress(ref.hostId, ref.page, ref.row, ref.col, false)
-  }, [mode, ref, sendPress, pressed])
+  const dispatchPointerCue = useCallback((nextPressed: boolean) => {
+    sendPress(ref.hostId, ref.page, ref.row, ref.col, nextPressed)
+  }, [ref, sendPress])
+  const { pressed, pointerHandlers } = usePrimaryCuePointer(mode === 'view', dispatchPointerCue)
 
   const bgColor = keyState?.bgColor
   const textColor = keyState?.textColor ?? '#ffffff'
@@ -202,13 +188,6 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
       )}
     </>
   )
-
-  const pointerHandlers = {
-    onPointerDown: handlePointerDown,
-    onPointerUp: handlePointerUp,
-    onPointerLeave: handlePointerLeave,
-    onPointerCancel: handlePointerLeave,
-  }
 
   // ─── Physischer Taster (Dome pro Button / Broadcast-LED global) ─────────────
   // Struktur: Rand/Kragen (Vertiefung) → bewegliche Kappe → (bei Dome) konkave Mulde.

@@ -29,6 +29,8 @@ import { VirtualSurfaceManager } from './VirtualSurfaceManager'
  */
 export class HostManager {
   private clients = new Map<string, SatelliteClient>()
+  private endpoints = new Map<string, string>()
+  private retiring = new Set<Promise<void>>()
   private store: StateStore
   private clientServer: ClientServer
   private onStatusChange?: (hostId: string, status: ClientStatus) => void
@@ -52,7 +54,7 @@ export class HostManager {
 
     this.virtualSurfaceManager = new VirtualSurfaceManager(
       store,
-      (msg: VDeltaBatchMessage | VSessionStatusMessage) => clientServer.broadcast(msg),
+      (msg: VDeltaBatchMessage | VSessionStatusMessage | VSnapshotMessage) => clientServer.broadcast(msg),
     )
 
     // Snapshot an jeden neuen Frontend-Client senden
@@ -86,15 +88,25 @@ export class HostManager {
     // Desired: hostId → Map<"page/row/col", "WxH"> aus allen companionButton-Elementen
     const desired = this.buildDesiredSubs(settings)
 
-    // Hosts mit autoConnect=false: laufenden Client stoppen falls vorhanden
-    for (const host of settings.hosts) {
-      if (host.autoConnect === false && this.clients.has(host.id)) {
-        const client = this.clients.get(host.id)!
-        client.stop().catch(() => {})
-        this.clients.delete(host.id)
-        this.realSubDims.delete(host.id)
-        this.clientServer.broadcast({ t: 'sessionStatus', hostId: host.id, status: 'stale' })
-      }
+    const hosts = new Map(settings.hosts.map(host => [host.id, host]))
+    for (const [hostId, client] of this.clients) {
+      const host = hosts.get(hostId)
+      if (host && host.autoConnect !== false &&
+          this.endpoints.get(hostId) === JSON.stringify([host.host, host.satellite.wsPort])) continue
+      this.clients.delete(hostId)
+      this.endpoints.delete(hostId)
+      const pages = new Set([
+        ...(this.realSubDims.get(hostId)?.keys() ?? []),
+        ...(this.pickerSubKeys.get(hostId) ?? []),
+      ].map(key => Number(key.split('/')[0])))
+      this.realSubDims.delete(hostId)
+      this.pickerSubKeys.delete(hostId)
+      this.store.clearHost(hostId)
+      this.clientServer.broadcast({ t: 'sessionStatus', hostId, status: 'stale' })
+      this.onStatusChange?.(hostId, 'stale')
+      for (const page of pages) this.clientServer.broadcast({ t: 'snapshot', hostId, page, keys: {} })
+      const pending = client.stop().catch(() => {}).finally(() => this.retiring.delete(pending))
+      this.retiring.add(pending)
     }
 
     // Für jeden Host in den Settings: Client sicherstellen + Subscriptions diffsen
@@ -223,9 +235,10 @@ export class HostManager {
    * Graceful Shutdown: alle Subscriptions entfernen und Verbindungen schließen.
    */
   async stop(): Promise<void> {
-    await Promise.all([...this.clients.values()].map((c) => c.stop()))
-    await this.virtualSurfaceManager.stop()
+    const clients = [...this.clients.values()]
     this.clients.clear()
+    this.endpoints.clear()
+    await Promise.all([...this.retiring, ...clients.map(c => c.stop()), this.virtualSurfaceManager.stop()])
     this.realSubDims.clear()
     this.pickerSubKeys.clear()
   }
@@ -236,20 +249,24 @@ export class HostManager {
     const client = new SatelliteClient(hostId, host, port)
 
     client.on('subState', (subId: string, page: number, row: number, col: number, state) => {
+      if (this.clients.get(hostId) !== client) return
       // Sowohl cwp/* als auch picker/* landen im selben StateStore (gleicher Row/Col-Key)
       const delta = this.store.update(hostId, page, row, col, state)
       if (delta) this.clientServer.broadcast(delta)
     })
 
     client.on('begin', (companionVersion: string, apiVersion: string) => {
+      if (this.clients.get(hostId) !== client) return
       this.clientServer.broadcast({ t: 'hostInfo', hostId, companionVersion, apiVersion })
     })
 
     client.on('status', (status: ClientStatus) => {
+      if (this.clients.get(hostId) !== client) return
       this.clientServer.broadcast({ t: 'sessionStatus', hostId, status })
       this.onStatusChange?.(hostId, status)
     })
 
+    this.endpoints.set(hostId, JSON.stringify([host, port]))
     this.clients.set(hostId, client)
     client.start()
   }

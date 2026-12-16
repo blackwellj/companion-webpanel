@@ -1,3 +1,4 @@
+import { copyElementIdentity, newId } from '../utils/editorIds'
 import { create } from 'zustand'
 import {
   KeyState,
@@ -461,7 +462,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   // ─── Panel CRUD ───────────────────────────────────────────────────────────
   createPanel: (name) => {
     const panel: Panel = {
-      id: crypto.randomUUID(),
+      id: newId(),
       name,
       zoom: 1,
       defaultMode: 'view',
@@ -532,9 +533,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!source) return null as unknown as Panel
     const newPanel: Panel = {
       ...source,
-      id: crypto.randomUUID(),
+      id: newId(),
       name: `${source.name} Copy`,
-      elements: source.elements.map((el) => ({ ...el, id: crypto.randomUUID() })),
+      elements: source.elements.map(copyElementIdentity),
     }
     set((s) => ({
       settings: { ...s.settings!, panels: [...s.settings!.panels, newPanel] },
@@ -551,7 +552,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!sourcePanel) return
     const copies = sourcePanel.elements
       .filter((el) => elementIds.includes(el.id))
-      .map((el) => ({ ...el, id: crypto.randomUUID(), x: el.x + 75, y: el.y + 75 }))
+      .map((el) => ({ ...copyElementIdentity(el), x: el.x + 75, y: el.y + 75 }))
     set((s) => ({
       settings: {
         ...s.settings!,
@@ -650,7 +651,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         const copies: typeof p.elements = []
         for (const el of p.elements) {
           if (ids.includes(el.id) && !el.locked) {
-            const copy = { ...el, id: crypto.randomUUID(), x: el.x + 75, y: el.y + 75 }
+            const copy = { ...copyElementIdentity(el), x: el.x + 75, y: el.y + 75 }
             copies.push(copy)
             newIds.push(copy.id)
           }

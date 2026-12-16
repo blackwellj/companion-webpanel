@@ -20,6 +20,7 @@ import { KeyState } from '@cwp/shared'
 export type VirtualSurfaceStatus = 'connecting' | 'connected' | 'stale' | 'error' | 'version-error'
 
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 16000, 30000]
+const HANDSHAKE_TIMEOUT_MS = 8000
 const KEEPALIVE_INTERVAL_MS = 2000
 const KEEPALIVE_TIMEOUT_MS  = 6000
 const LINE_BUFFER_MAX_BYTES = 10 * 1024 * 1024 // 10 MB — Schutz gegen Protokoll-Fehler
@@ -48,6 +49,7 @@ export class VirtualSurfaceSession extends EventEmitter {
 
   private reconnectTimer: NodeJS.Timeout | null = null
   private reconnectAttempt = 0
+  private handshakeTimer: NodeJS.Timeout | null = null
   private keepaliveTimer: NodeJS.Timeout | null = null
   private keepaliveTimeoutTimer: NodeJS.Timeout | null = null
 
@@ -118,15 +120,17 @@ export class VirtualSurfaceSession extends EventEmitter {
 
     const url = `ws://${this.host}:${this.port}`
     console.log(`[VirtualSurface ${this.deviceId}] Verbinde zu ${url}`)
-    const socket = new WebSocket(url)
+    const socket = new WebSocket(url, { handshakeTimeout: HANDSHAKE_TIMEOUT_MS })
     this.ws = socket
 
     socket.on('open', () => {
-      this.reconnectAttempt = 0
+      if (this.ws !== socket || this.destroyed) return
+      this.handshakeTimer = setTimeout(() => socket.terminate(), HANDSHAKE_TIMEOUT_MS)
       console.log(`[VirtualSurface ${this.deviceId}] WebSocket verbunden`)
     })
 
     socket.on('message', (data: WebSocket.RawData) => {
+      if (this.ws !== socket || this.destroyed) return
       this.lineBuffer += data.toString()
       if (this.lineBuffer.length > LINE_BUFFER_MAX_BYTES) {
         console.error(`[VirtualSurface ${this.deviceId}] Line buffer overflow (${this.lineBuffer.length} B) — disconnect`)
@@ -143,22 +147,21 @@ export class VirtualSurfaceSession extends EventEmitter {
     })
 
     socket.on('close', () => {
+      if (this.ws !== socket) return
+      this.ws = null
       console.log(`[VirtualSurface ${this.deviceId}] Verbindung getrennt`)
       this.clearTimers()
       if (!this.destroyed) {
         // version-error: keep status visible, retry slowly (max backoff) — not 'stale'
-        if (this.status !== 'version-error') this.setStatus('stale')
+        if (this.status !== 'version-error' && this.status !== 'error') this.setStatus('stale')
         this.scheduleReconnect()
       }
     })
 
     socket.on('error', (err: Error) => {
+      if (this.ws !== socket || this.destroyed) return
       console.error(`[VirtualSurface ${this.deviceId}] Fehler: ${err.message}`)
-      this.clearTimers()
-      if (!this.destroyed) {
-        this.setStatus('error')
-        this.scheduleReconnect()
-      }
+      this.setStatus('error')
     })
   }
 
@@ -204,6 +207,7 @@ export class VirtualSurfaceSession extends EventEmitter {
       }
     } else if (line.startsWith('ADD-DEVICE OK')) {
       console.log(`[VirtualSurface ${this.deviceId}] Surface registriert ✓`)
+      this.finishHandshake()
       this.setStatus('connected')
       this.startKeepalive()
     } else if (line.startsWith('ADD-DEVICE ERROR')) {
@@ -216,13 +220,14 @@ export class VirtualSurfaceSession extends EventEmitter {
       // Echo the payload so Companion can verify round-trip integrity
       const payload = line.length > 5 ? line.slice(5) : ''
       this.sendLine(payload ? `PONG ${payload}` : 'PONG')
-    } else if (line.startsWith('PONG')) {
+    } else if (line === 'PONG' || line.startsWith('PONG ')) {
       if (this.keepaliveTimeoutTimer) {
         clearTimeout(this.keepaliveTimeoutTimer)
         this.keepaliveTimeoutTimer = null
       }
     } else if (line.startsWith('KEYS-CLEAR')) {
-      // Companion fordert Reset aller Button-States — ignorieren (kein eigener State hier)
+      const params = parseParams(line.slice('KEYS-CLEAR'.length))
+      if (params.DEVICEID === this.deviceId) this.emit('keysClear')
     }
   }
 
@@ -269,15 +274,22 @@ export class VirtualSurfaceSession extends EventEmitter {
 
   // ─── Keepalive ─────────────────────────────────────────────────────────────
 
+  private finishHandshake(): void {
+    if (this.handshakeTimer) clearTimeout(this.handshakeTimer)
+    this.handshakeTimer = null
+    this.reconnectAttempt = 0
+  }
+
   private startKeepalive(): void {
+    const socket = this.ws
+    if (!socket || this.keepaliveTimer) return
     this.keepaliveTimer = setInterval(() => {
-      this.sendLine(`PING ${Date.now()}`)
-      // Alten Timeout clearen bevor neuer gesetzt wird — sonst orphaned Timer bei Jitter
-      if (this.keepaliveTimeoutTimer) clearTimeout(this.keepaliveTimeoutTimer)
+      // Only one PING may be outstanding; a second PING must not extend the deadline.
+      if (this.keepaliveTimeoutTimer) return
       this.keepaliveTimeoutTimer = setTimeout(() => {
-        console.warn(`[VirtualSurface ${this.deviceId}] PONG Timeout — reconnect`)
-        this.ws?.close()
+        if (this.ws === socket) socket.terminate()
       }, KEEPALIVE_TIMEOUT_MS)
+      this.sendLine(`PING ${Date.now()}`)
     }, KEEPALIVE_INTERVAL_MS)
   }
 
@@ -295,6 +307,7 @@ export class VirtualSurfaceSession extends EventEmitter {
   }
 
   private clearTimers(): void {
+    if (this.handshakeTimer) { clearTimeout(this.handshakeTimer); this.handshakeTimer = null }
     if (this.keepaliveTimer)        { clearInterval(this.keepaliveTimer); this.keepaliveTimer = null }
     if (this.keepaliveTimeoutTimer) { clearTimeout(this.keepaliveTimeoutTimer); this.keepaliveTimeoutTimer = null }
     if (this.reconnectTimer)        { clearTimeout(this.reconnectTimer); this.reconnectTimer = null }

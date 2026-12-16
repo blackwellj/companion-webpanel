@@ -7,7 +7,8 @@
  * Jede Zelle: identische Rendering-Logik wie CompanionButtonElement.
  * View-Mode: Klick → sendVPress(deviceId, keyIndex, true/false)
  */
-import React, { useState, useCallback, useMemo } from 'react'
+import { usePrimaryCuePointer } from './usePrimaryCuePointer'
+import React, { useCallback, useMemo } from 'react'
 import { VirtualCompanionDeckElement as VirtualCompanionDeckElementType, defaultLayerFor } from '@cwp/shared'
 import { useAppStore } from '../../store/useAppStore'
 import { rawRgbBase64ToDataUrl } from '../../utils/bitmap'
@@ -55,25 +56,10 @@ const DeckButton = React.memo(function DeckButton({
   const textAlign   = render?.textAlign ?? 'bottom'
   const bitmapSize  = 72
 
-  const [pressed, setPressed] = useState(false)
-
-  const handlePointerDown = useCallback(() => {
-    if (mode !== 'view') return
-    setPressed(true)
-    sendVPress(deviceId, keyIndex, true)
-  }, [mode, deviceId, keyIndex, sendVPress])
-
-  const handlePointerUp = useCallback(() => {
-    if (mode !== 'view' || !pressed) return
-    setPressed(false)
-    sendVPress(deviceId, keyIndex, false)
-  }, [mode, deviceId, keyIndex, sendVPress, pressed])
-
-  const handlePointerLeave = useCallback(() => {
-    if (mode !== 'view' || !pressed) return
-    setPressed(false)
-    sendVPress(deviceId, keyIndex, false)
-  }, [mode, deviceId, keyIndex, sendVPress, pressed])
+  const dispatchPointerCue = useCallback((nextPressed: boolean) => {
+    sendVPress(deviceId, keyIndex, nextPressed)
+  }, [deviceId, keyIndex, sendVPress])
+  const { pressed, pointerHandlers } = usePrimaryCuePointer(mode === 'view', dispatchPointerCue)
 
   const bgColor   = keyState?.bgColor
   const textColor = keyState?.textColor ?? '#ffffff'
@@ -114,10 +100,7 @@ const DeckButton = React.memo(function DeckButton({
             : '0 3px 8px rgba(0,0,0,0.55), 0 1px 2px rgba(0,0,0,0.3)',
         }),
       }}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerLeave}
-      onPointerCancel={handlePointerLeave}
+      {...pointerHandlers}
     >
       {bitmapSrc && (
         <img

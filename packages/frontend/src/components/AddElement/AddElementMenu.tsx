@@ -5,6 +5,7 @@
  * Wird von Toolbar-+ und Canvas-Rechtsklick geöffnet.
  * canvasPos = Zielposition auf dem Canvas — linke obere Ecke des neuen Elements.
  */
+import { newId } from '../../utils/editorIds'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../store/useAppStore'
@@ -29,7 +30,7 @@ function makeDefault(
   canvasPos: { x: number; y: number },
   ref?: { hostId: string; page: number; row: number; col: number },
 ): AnyElement {
-  const id = crypto.randomUUID()
+  const id = newId()
   const x = Math.round(canvasPos.x), y = Math.round(canvasPos.y)
   if (type === 'label') {
     return { id, type, x, y, w: 200, h: 40, z: 0, text: 'Label', style: {} }
@@ -87,12 +88,12 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
   const handleSelect = (type: 'navigation' | 'health' | 'multiview' | 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'meter' | 'label' | 'shape') => {
-    if(type==='navigation'||type==='health'||type==='multiview'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'tool-'+Date.now()+'-'+Math.random(),type:'productionTool',tool:type,text:type==='navigation'?'Pages / banks':type==='health'?'Connections':'Multiview',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:type==='multiview'?640:320,h:type==='multiview'?360:type==='health'?160:70,z:0,feeds:[],columns:2});onClose();return}
+    if(type==='navigation'||type==='health'||type==='multiview'){addElement(panelId,{id:newId(),type:'productionTool',tool:type,text:type==='navigation'?'Pages / banks':type==='health'?'Connections':'Multiview',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:type==='multiview'?640:320,h:type==='multiview'?360:type==='health'?160:70,z:0,feeds:[],columns:2});onClose();return}
     if(type==='streamVideo'||type==='streamChat'||type==='webWidget') {
       const mediaKind=type==='streamVideo'?'video':type==='streamChat'?'chat':'web'
-      addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'media-'+Date.now()+'-'+Math.random(),type:'media',mediaKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:mediaKind==='video'?640:340,h:mediaKind==='video'?380:480,z:0,text:mediaKind==='video'?'Stream monitor':mediaKind==='chat'?'Live chat':'Web widget',url:'',source:'embed',autoplay:false,muted:true,fit:'contain',showHeader:true});onClose();return
+      addElement(panelId,{id:newId(),type:'media',mediaKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:mediaKind==='video'?640:340,h:mediaKind==='video'?380:480,z:0,text:mediaKind==='video'?'Stream monitor':mediaKind==='chat'?'Live chat':'Web widget',url:'',source:'embed',autoplay:false,muted:true,fit:'contain',showHeader:true});onClose();return
     }
-    if(type==='nativeChannelStrip'){addElement(panelId,{id:globalThis.crypto?.randomUUID?.()??'strip-'+Date.now()+'-'+Math.random(),type:'nativeChannelStrip',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:180,h:720,z:0,text:'Channel',meterMin:-60,meterMax:0,controls:{}});onClose();return}
+    if(type==='nativeChannelStrip'){addElement(panelId,{id:newId(),type:'nativeChannelStrip',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:180,h:720,z:0,text:'Channel',meterMin:-60,meterMax:0,controls:{}});onClose();return}
     if (type === 'moduleFader' || type === 'moduleText') { setInputKind(type === 'moduleFader' ? 'fader' : 'text'); return }
     if (type === 'moduleItem') { setModuleOpen(true); return }
     if (type === 'companionButton' || type === 'meter') {
@@ -116,7 +117,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
       if (refs.length !== 1) return
       const [ref] = refs
       addElement(panelId, {
-        id: crypto.randomUUID(), type: "meter", x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 28, h: 160, z: 0,
+        id: newId(), type: "meter", x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 28, h: 160, z: 0,
         source: { ref, field: "text", parser: "db" }, style: { min: -60, max: 0, peakHoldMs: 800 },
       })
       onClose()
@@ -135,13 +136,13 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   }
 
   const handleWizardConfirm = (draft: Omit<import('@cwp/shared').ChannelStripElement, 'id'>) => {
-    const id = crypto.randomUUID()
+    const id = newId()
     addElement(panelId, { id, ...draft } as import('@cwp/shared').AnyElement)
     onClose()
   }
 
   const handleDeckWizardConfirm = (draft: Omit<import('@cwp/shared').VirtualCompanionDeckElement, 'id'>) => {
-    const id = crypto.randomUUID()
+    const id = newId()
     addElement(panelId, { id, ...draft } as import('@cwp/shared').AnyElement)
     onClose()
   }
@@ -189,16 +190,16 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
 
       {inputKind && <ModuleItemPicker actionOnly onClose={onClose} onConfirm={()=>{}} onAction={(action,text)=>{
         const keys=Object.keys(action.options).filter(k=>typeof action.options[k]===(inputKind==='fader'?'number':'string'))
-        const id=globalThis.crypto?.randomUUID?.() ?? 'input-'+Date.now()+'-'+Math.random().toString(36).slice(2)
+        const id=newId()
         addElement(panelId,{id,type:'moduleInput',inputKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:inputKind==='fader'?100:260,h:inputKind==='fader'?240:90,z:0,text,action,parameter:keys[0]??'',min:0,max:100,step:1,orientation:'vertical'})
         onClose()
       }} />}
       {moduleOpen && <ModuleItemPicker onClose={onClose} onConfirm={(variable, text) => {
-        const id = globalThis.crypto?.randomUUID?.() ?? 'module-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+        const id = newId()
         addElement(panelId, { id, type: 'label', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 200, h: 40, z: 0, text, variable, style: {} })
         onClose()
       }} onAction={(action, text) => {
-        const id = globalThis.crypto?.randomUUID?.() ?? 'action-' + Date.now() + '-' + Math.random().toString(36).slice(2)
+        const id = newId()
         addElement(panelId, { id, type: 'moduleAction', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 120, h: 64, z: 0, text, action })
         onClose()
       }} />}

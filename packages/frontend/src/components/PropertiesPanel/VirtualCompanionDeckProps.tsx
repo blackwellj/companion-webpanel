@@ -5,6 +5,7 @@
  * Sektionen: Surface (Name, Grid, Host, Status, DeviceID), Darstellung, Button-Darstellung.
  * Layout angelehnt an CompanionButtonProps.tsx (lbl/row/sel Style-Variablen, kompaktere Checkboxen).
  */
+import { generateDeviceId } from '../../utils/editorIds'
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { VirtualCompanionDeckElement } from '@cwp/shared'
@@ -14,13 +15,6 @@ import { NumericInput } from './NumericInput'
 interface Props {
   element: VirtualCompanionDeckElement
   panelId: string
-}
-
-function generateDeviceId(): string {
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(4)))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('')
-  return `cwp-${hex}`
 }
 
 export function VirtualCompanionDeckProps({ element, panelId }: Props) {

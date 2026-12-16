@@ -1,5 +1,6 @@
+import { copyElementIdentity, newId } from './editorIds'
 import type {AnyElement,NativeChannelStrip} from '@cwp/shared'
-export function newId(){return globalThis.crypto?.randomUUID?.()??'widget-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
+export { newId } from './editorIds'
 // Explicit paths avoid accidentally changing unrelated frequencies, gains or IDs.
 export type ChannelRule={path:string;mode:'number'|'text';pattern:string}
 export function channelPaths(strip:NativeChannelStrip):{path:string;value:string|number}[]{
@@ -33,6 +34,6 @@ export function importTemplate(raw:string,x:number,y:number):AnyElement[]{
  const types=['companionButton','shape','label','moduleAction','moduleInput','nativeChannelStrip','media','meter','channelStrip','virtualCompanionDeck','productionTool']
  for(const e of data.elements){if(!e||!types.includes(e.type)||![e.x,e.y,e.w,e.h].every(Number.isFinite)||e.w<=0||e.h<=0)throw Error('Invalid widget geometry/type')}
  const left=Math.min(...data.elements.map(e=>e.x)),top=Math.min(...data.elements.map(e=>e.y))
- return data.elements.map(e=>({...e,id:newId(),x:x+e.x-left,y:y+e.y-top}))
+ return data.elements.map(e=>({...copyElementIdentity(e),x:x+e.x-left,y:y+e.y-top}))
 }
 export function downloadTemplate(elements:AnyElement[],name:string){const url=URL.createObjectURL(new Blob([exportTemplate(elements,name)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name.replace(/[^a-zA-Z0-9_-]/g,'_')+'.cwp.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}

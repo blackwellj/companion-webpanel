@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { useAppStore, selectAutoZoom, selectDirty } from './useAppStore'
 import type { Settings } from '@cwp/shared'
 
@@ -601,5 +601,33 @@ describe('copyElementsToPanel', () => {
     const activeBefore = useAppStore.getState().activePanelId
     state.copyElementsToPanel(panels[0].id, panels[1].id, [panels[0].elements[0].id])
     expect(useAppStore.getState().activePanelId).toBe(activeBefore)
+  })
+})
+
+describe('editor identity', () => {
+  it('creates a panel over plain LAN HTTP without randomUUID', () => {
+    const crypto = globalThis.crypto
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    try {
+      const panel = useAppStore.getState().createPanel('LAN panel')
+      expect(panel.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('allocates distinct deck identities on duplicate and copy without changing the original', () => {
+    const store = useAppStore.getState()
+    store.addElement('panel-1', {
+      id: 'deck', type: 'virtualCompanionDeck', x: 0, y: 0, w: 400, h: 200, z: 0,
+      hostId: 'h1', deviceId: 'cwp-original', surfaceName: 'Deck',
+      grid: { cols: 4, rows: 2 }, style: { fill: '#123456', opacity: 1, borderRadius: 8, padding: 8, gap: 5 },
+    })
+    const copiedPanel = store.duplicatePanel('panel-1')
+    store.copyElementsToPanel('panel-1', copiedPanel.id, ['deck'])
+    store.duplicateElements('panel-1', ['deck'])
+    const decks = useAppStore.getState().settings!.panels.flatMap((p) => p.elements)
+      .filter((e) => e.type === 'virtualCompanionDeck')
+    expect(decks).toHaveLength(4)
+    expect(new Set(decks.map((e) => e.deviceId)).size).toBe(4)
+    expect(decks.find((e) => e.id === 'deck')?.deviceId).toBe('cwp-original')
   })
 })

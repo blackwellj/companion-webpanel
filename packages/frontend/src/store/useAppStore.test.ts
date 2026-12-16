@@ -687,3 +687,47 @@ describe('full panel edit history', () => {
     expect(get().slice(0,2).map(el => el.x)).toEqual([10,200])
   })
 })
+
+describe('Recently deleted panels', () => {
+  it('retains contents and their stable panel ID across a fresh settings load', () => {
+    const store = useAppStore.getState()
+    const room = { ...makeSettings().panels[0], id: 'panel-2', name: 'Room' }
+    store.setSettings({ ...makeSettings(), panels: [makeSettings().panels[0], room] })
+    expect(store.deletePanel(room.id)).toBe(true)
+    const roundTrip = JSON.parse(JSON.stringify(useAppStore.getState().settings)) as Settings
+    expect(roundTrip.panels.map(p => p.id)).toEqual(['panel-1'])
+    expect(roundTrip.deletedPanels?.[0]).toEqual({ panel: room, deletedAt: expect.any(Number), index: 1 })
+    store.setSettings(roundTrip)
+    expect(store.restorePanel(room.id)).toBe(true)
+    expect(useAppStore.getState().settings?.panels[1]).toEqual(room)
+    expect(useAppStore.getState().settings?.deletedPanels).toEqual([])
+  })
+  it('does not overwrite or make legacy bookmarks ambiguous on name collision', () => {
+    const state = makeSettings(), store = useAppStore.getState()
+    const room = { ...state.panels[0], id: 'new-id' }
+    store.setSettings({ ...state, deletedPanels: [{ panel: room, deletedAt: 0, index: 5 }] })
+    expect(store.restorePanel(room.id)).toBe(true)
+    expect(useAppStore.getState().settings?.panels.map(p => [p.id,p.name])).toEqual([['panel-1','Test'], ['new-id','Test (restored)']])
+  })
+  it('does not silently evict a recovery copy when full', () => {
+    const state = makeSettings(), room = { ...state.panels[0], id: 'new-id' }, store = useAppStore.getState()
+    const deletedPanels = Array.from({length: 10}, (_, index) => ({panel: {...room,id:'file-'+index}, deletedAt: index, index}))
+    const full = { ...state, panels: [...state.panels, room], deletedPanels }
+    store.setSettings(full)
+    expect(store.deletePanel(room.id)).toBe(false)
+    expect(useAppStore.getState().settings).toBe(full)
+    expect(store.removeDeletedPanel('file-0')).toBe(true)
+    expect(store.deletePanel(room.id)).toBe(true)
+    expect(useAppStore.getState().settings?.deletedPanels).toHaveLength(10)
+  })
+  it('does not allow operators to remove or restore a panel', () => {
+    const state = makeSettings(), room = { ...state.panels[0], id: 'new-id' }, store = useAppStore.getState()
+    store.setSettings({ ...state, panels: [...state.panels, room], deletedPanels: [{panel:{...room,id:'old-id'},deletedAt:0,index:0}] })
+    useAppStore.setState({ accessRole: 'operator' })
+    try {
+      expect(store.deletePanel(room.id)).toBe(false)
+      expect(store.restorePanel('old-id')).toBe(false)
+      expect(store.removeDeletedPanel('old-id')).toBe(false)
+    } finally { useAppStore.setState({ accessRole: 'editor' }) }
+  })
+})

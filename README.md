@@ -45,6 +45,7 @@ Operators are intended to run configured controls without editing the show. Edit
 
 ## Documentation
 
+- [Rehearse controls, recover panels and transfer a panel](docs/control-rehearsal.md)
 - [Production control PC: native Linux installation and operations manual](docs/production-control-pc.md)
 - [Optional Docker Compose deployment](deploy/production/README.md)
 

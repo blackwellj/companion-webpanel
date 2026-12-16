@@ -18,6 +18,7 @@ import { CanvasSettings } from './CanvasSettings'
 import { CompanionButtonProps } from './CompanionButtonProps'
 import { ShapeProps } from './ShapeProps'
 import { LabelProps } from './LabelProps'
+import { ControlTestButton } from './ControlTest'
 import {TemplateTools} from './TemplateTools'
 import {ProductionToolProps} from './ProductionToolProps'
 import { MediaProps } from './MediaProps'
@@ -301,7 +302,8 @@ export function PropertiesPanel({ onSave }: PropsPanelProps) {
       </div>
       <div style={contentStyle}>
         {specificContent}
-          {panel&&<TemplateTools panel={panel} selected={selectedElements}/>}
+        {panel && singleEl && <ControlTestButton key={panel.id + ':' + singleEl.id} element={singleEl} panelId={panel.id} />}
+          {panel&&<TemplateTools key={panel.id} panel={panel} selected={selectedElements}/>}
       </div>
       {selectedElements.length > 0 && (
         <div style={{ padding: '10px 12px', borderTop: '1px solid #2a3344', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

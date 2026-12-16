@@ -18,6 +18,7 @@ import { useAppStore, selectDirty, selectZoom, selectAutoZoom, selectCanUndo, se
 import { hasFixedCanvas } from '../../utils/deviceView'
 import { AddElementMenu } from '../AddElement/AddElementMenu'
 import { ZoomControl } from './ZoomControl'
+import { RecentlyDeletedPanels } from './RecentlyDeletedPanels'
 
 interface ToolbarProps {
   mode: 'view' | 'edit'
@@ -113,6 +114,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
   const createPanel = useAppStore((s) => s.createPanel)
   const renamePanel = useAppStore((s) => s.renamePanel)
   const deletePanel = useAppStore((s) => s.deletePanel)
+  const showToast = useAppStore((s) => s.showToast)
   const duplicatePanel = useAppStore((s) => s.duplicatePanel)
   const showHostLabels = useAppStore((s) => s.showHostLabels)
   const setShowHostLabels = useAppStore((s) => s.setShowHostLabels)
@@ -163,6 +165,8 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
   // Rückmeldung am Save-Button: grün = gespeichert, rot = fehlgeschlagen
   const [saveFlash, setSaveFlash] = useState<'ok' | 'fail' | null>(null)
   // Panel-ID, deren Löschen gerade bestätigt werden muss (zweiter Klick löscht)
+  const deletedPanelCount = useAppStore(s => s.settings?.deletedPanels?.length ?? 0)
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   const handleSaveClick = useCallback(async () => {
@@ -291,7 +295,12 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
                             onClick={(e) => {
                               e.stopPropagation()
                               setConfirmDeleteId(null)
-                              if (deletePanel(panel.id)) onSave?.()
+                              if (deletePanel(panel.id)) {
+                                setDropdownOpen(false)
+                                void Promise.resolve(onSave?.()).then(saved => {
+                                  if (saved === true) showToast({ kind: "info", text: t("toolbar.panelMovedToRecovery", { name: panel.name }) })
+                                }).catch(() => {})
+                              }
                             }}
                             style={{
                               height: 28, padding: '0 8px', borderRadius: 4, cursor: 'pointer',
@@ -414,6 +423,11 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
                   {t('toolbar.newPanel')}
                 </button>
               )}
+              {!creatingPanel && <button
+                type="button"
+                onClick={() => { setDropdownOpen(false); setRecoveryOpen(true) }}
+                style={{ width: "100%", padding: "5px 4px", textAlign: "left", background: "none", border: 0, color: "#c8ddf4", cursor: "pointer" }}
+              >{t('toolbar.recentlyDeleted')}{deletedPanelCount ? ' (' + deletedPanelCount + ')' : ''}</button>}
             </div>}
           </div>
         )}
@@ -652,6 +666,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
         <span className="material-icons" style={{ fontSize: 18 }}>help_outline</span>
       </button>
 
+      {mode === "edit" && !operator && recoveryOpen && <RecentlyDeletedPanels onClose={() => setRecoveryOpen(false)} onSave={onSave} />}
       {addMenuOpen && activePanel && (
         <AddElementMenu
           screenPos={getAddMenuPos()}

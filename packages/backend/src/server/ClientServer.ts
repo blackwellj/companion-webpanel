@@ -37,11 +37,11 @@ import { settingsRevision, writeSettingsFile } from './settingsFiles'
 import { getNetworkAccess } from './networkAccess'
 import { operatorMayUseControl, operatorMayUseRoute, operatorSettings, operatorVariableKey, operatorVariableKeys } from './operatorPolicy'
 
-export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => void
+export type PressHandler = (hostId: string, page: number, row: number, col: number, pressed: boolean) => boolean | void
 export type RotateHandler = (hostId: string, page: number, row: number, col: number, direction: 1 | -1) => void
 export type PreviewPageHandler = (hostId: string, page: number, keysPerRow: number, rows: number) => void
 export type PreviewPageRemoveHandler = (hostId: string, page: number) => void
-export type VPressHandler = (deviceId: string, keyIndex: number, pressed: boolean) => void
+export type VPressHandler = (deviceId: string, keyIndex: number, pressed: boolean) => boolean | void
 export type DiscoveryToggleHandler = () => void
 
 // Eindeutiger Key für einen gehaltenen Button
@@ -253,7 +253,7 @@ export class ClientServer {
           .then(value => { res.writeHead(200); res.end(JSON.stringify({ value })) })
           .catch(error => { res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Feedback unavailable' })) })
 
-      } else if (req.method === 'POST' && (req.url === '/api/module-action' || req.url === '/api/module-input')) {
+      } else if (req.method === 'POST' && (req.url === '/api/module-action' || req.url === '/api/module-input' || req.url === '/api/control-test')) {
         res.setHeader('Content-Type', 'application/json')
         // This endpoint is same-origin only; clients reference saved widgets, not arbitrary RPC calls.
         const origin = req.headers.origin
@@ -271,11 +271,38 @@ export class ClientServer {
         })
         req.on('end', () => {
           if (aborted) return
-          let panelId: unknown, elementId: unknown, value: unknown, slot: unknown
-          try { ({ panelId, elementId, value, slot } = JSON.parse(body)) } catch { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid request' })); return }
+          let panelId: unknown, elementId: unknown, value: unknown, slot: unknown, keyIndex: unknown
+          try { ({ panelId, elementId, value, slot, keyIndex } = JSON.parse(body)) } catch { res.writeHead(400); res.end(JSON.stringify({ error: 'Invalid request' })); return }
           const parent = this.settings.panels.find(p => p.id === panelId)?.elements.find(e => e.id === elementId)
+          const test = req.url === '/api/control-test'
+          const held = (key: PressKey) => [...this.clientPresses.values()].some(presses => presses.has(key))
+          const failTest = (status: number, error: string) => { res.writeHead(status); res.end(JSON.stringify({ error })) }
+          if (test) {
+            if (role !== 'editor') { failTest(403, 'Control tests require editor access'); return }
+            if (req.headers['if-match'] !== this.revision) { failTest(412, 'Saved settings changed. Reload before testing.'); return }
+            if (parent?.type === 'virtualCompanionDeck') {
+              if (typeof keyIndex !== 'number' || !Number.isSafeInteger(keyIndex) || keyIndex < 0 || keyIndex >= parent.grid.cols * parent.grid.rows) { failTest(400, 'Select a key on this deck'); return }
+              if (this.virtualKeyHolders.has(JSON.stringify([parent.deviceId, keyIndex]))) { failTest(409, 'This key is already held'); return }
+              try {
+                if (this.onVPress?.(parent.deviceId, keyIndex, true) !== true) { failTest(503, 'Virtual Companion deck is unavailable'); return }
+                if (this.onVPress?.(parent.deviceId, keyIndex, false) !== true) { failTest(502, 'Key press was sent, but release could not be confirmed as sent'); return }
+              } catch { failTest(502, 'Virtual deck dispatch failed; check its connection'); return }
+              res.writeHead(202); res.end(JSON.stringify({ status: 'sent' })); return
+            }
+            const ref = parent?.type === 'companionButton' ? parent.ref :
+              parent?.type === 'channelStrip' ? slot === 'solo' ? parent.refs.solo : slot === 'main' ? parent.refs.button.ref : undefined : undefined
+            if (ref) {
+              if (!this.settings.hosts.some(host => host.id === ref.hostId) || ![ref.page,ref.row,ref.col].every(Number.isSafeInteger) || ref.page < 1 || ref.row < 0 || ref.col < 0) { failTest(400, 'The saved cue binding is invalid'); return }
+              if (held(pressKey(ref.hostId, ref.page, ref.row, ref.col))) { failTest(409, 'This cue is already held'); return }
+              try {
+                if (this.onPress(ref.hostId, ref.page, ref.row, ref.col, true) !== true) { failTest(503, 'Companion cue is unavailable'); return }
+                if (this.onPress(ref.hostId, ref.page, ref.row, ref.col, false) !== true) { failTest(502, 'Cue press was sent, but release could not be confirmed as sent'); return }
+              } catch { failTest(502, 'Cue dispatch failed; check its connection'); return }
+              res.writeHead(202); res.end(JSON.stringify({ status: 'sent' })); return
+            }
+          }
           const element = parent?.type === 'nativeChannelStrip' ? stripControl(parent,typeof slot==='string'?slot:null) : parent
-          if (!element || (req.url === '/api/module-input' ? element.type !== 'moduleInput' : element.type !== 'moduleAction')) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the panel before running actions' })); return }
+          if (!element || (!test && (req.url === '/api/module-input' ? element.type !== 'moduleInput' : element.type !== 'moduleAction'))) { res.writeHead(404); res.end(JSON.stringify({ error: 'Save the panel before running actions' })); return }
           if (element.type !== 'moduleAction' && element.type !== 'moduleInput') { res.writeHead(400); res.end(); return }
           if (element.type === 'moduleInput') { try { inputValue(element,value) } catch (error) { res.writeHead(400); res.end(JSON.stringify({error:error instanceof Error ? error.message : 'Invalid input value'})); return } }
           const host = this.settings.hosts.find(h => h.id === element.action.hostId)
@@ -289,8 +316,19 @@ export class ClientServer {
           this.activeDispatches.add(key)
           const rpc = companionRpc(host.host, host.httpPort ?? 8000)
           const confirm=element.action.requireOnline?moduleConnectionOnline(host.host,host.httpPort??8000,element.action.connectionId):Promise.resolve(true)
-          void confirm.then(online=>{if(!online)throw new Error('XR18 connection is offline');return element.type === 'moduleInput' ? dispatchInput(rpc,element,inputIdentity,value) : runModuleAction(rpc, element.action)})
-            .then(() => { res.writeHead(202); res.end(JSON.stringify({ accepted: true })) })
+          void confirm.then(async online => {
+            if (!online) throw new Error('Companion module connection is offline')
+            if (test && element.type === 'moduleInput' && element.requireReadback) {
+              const reading = element.readback
+              const source = this.settings.hosts.find(h => h.id === reading?.hostId)
+              if (!reading || !source) throw Error('Required readback is not configured')
+              if (reading.onlineConnectionId && !await moduleConnectionOnline(source.host, source.httpPort ?? 8000, reading.onlineConnectionId)) throw Error('Required readback is offline')
+              const observed = await readModuleValue(source.host, source.httpPort ?? 8000, reading.label, reading.name)
+              if (element.inputKind === 'fader' && (!observed.trim() || !Number.isFinite(Number(observed)) || Number(observed) < element.min || Number(observed) > element.max)) throw Error('Required readback is unavailable or out of range')
+            }
+            if (test && req.headers['if-match'] !== this.revision) throw Error('Saved settings changed. Reload before testing.')
+            return element.type === 'moduleInput' ? dispatchInput(rpc, element, inputIdentity, value) : runModuleAction(rpc, element.action)
+          }).then(() => { res.writeHead(202); res.end(JSON.stringify({ accepted: true, ...(test ? {status: 'accepted'} : {}) })) })
             .catch(error => { console.error('[ModuleAction]', error); res.writeHead(502); res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Action unavailable' })) })
             .finally(() => this.activeDispatches.delete(key))
         })

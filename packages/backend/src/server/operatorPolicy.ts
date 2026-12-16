@@ -55,6 +55,7 @@ export { bindingKey as operatorVariableKey }
 export function operatorSettings(settings: Settings): Settings {
   const copy = structuredClone(settings)
   delete copy.settingsPath
+  delete copy.deletedPanels
   for (const host of copy.hosts) delete host.notes
   for (const panel of copy.panels) for (const el of panel.elements) {
     if (el.type === 'moduleAction' || el.type === 'moduleInput') {

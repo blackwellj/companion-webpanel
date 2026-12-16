@@ -203,20 +203,20 @@ export class HostManager {
   /**
    * Leitet einen Button-Press/Release ans richtige SatelliteClient weiter.
    */
-  handlePress(hostId: string, page: number, row: number, col: number, pressed: boolean): void {
+  handlePress(hostId: string, page: number, row: number, col: number, pressed: boolean): boolean {
     const client = this.clients.get(hostId)
     if (!client) {
       console.warn(`[HostManager] Kein Client für Host "${hostId}"`)
-      return
+      return false
     }
-    client.press(page, row, col, pressed)
+    return client.press(page, row, col, pressed)
   }
 
   /**
    * Leitet einen Virtual-Deck-Key-Press vom Frontend an den VirtualSurfaceManager weiter.
    */
-  handleVPress(deviceId: string, keyIndex: number, pressed: boolean): void {
-    this.virtualSurfaceManager.handleVPress(deviceId, keyIndex, pressed)
+  handleVPress(deviceId: string, keyIndex: number, pressed: boolean): boolean {
+    return this.virtualSurfaceManager.handleVPress(deviceId, keyIndex, pressed)
   }
 
   /**

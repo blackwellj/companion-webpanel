@@ -44,21 +44,43 @@ export function templateHostIds(elements: readonly AnyElement[]): string[] {
   return [...found].sort()
 }
 
-/** Only rewrite structural host references; Companion action option values are opaque. */
-function transformBindings(elements: readonly AnyElement[], resolve: (id: string) => string): AnyElement[] {
+export type TemplateConnection = { hostId: string; connectionId: string }
+export function templateConnectionKey(hostId: string, connectionId: string): string {
+  return JSON.stringify([hostId, connectionId])
+}
+
+export function templateConnections(elements: readonly AnyElement[]): TemplateConnection[] {
+  const found = new Map<string, TemplateConnection>()
+  transformBindings(elements, id => id, (hostId, connectionId) => {
+    if (connectionId && connectionId !== 'internal') {
+      found.set(templateConnectionKey(hostId, connectionId), { hostId, connectionId })
+    }
+    return connectionId
+  })
+  return [...found.values()]
+}
+
+/** Only rewrite structural host/connection references; Companion action options are opaque. */
+function transformBindings(elements: readonly AnyElement[], resolve: (id: string) => string,
+  resolveConnection = (_host: string, connection: string): string => connection): AnyElement[] {
   const visit = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(visit)
     if (!value || typeof value !== 'object') return value
-    return Object.fromEntries(Object.entries(value).map(([key, field]) => [key,
+    const record = value as Record<string, unknown>
+    return Object.fromEntries(Object.entries(record).map(([key, field]) => [key,
       key === 'options' ? field : key === 'hostId' && typeof field === 'string' ? resolve(field) :
+        (key === 'connectionId' || key === 'onlineConnectionId') && typeof field === 'string' && typeof record.hostId === 'string'
+          ? resolveConnection(record.hostId, field) :
         key === 'hostIds' && Array.isArray(field) ? field.map(id => typeof id === 'string' ? resolve(id) : id) : visit(field),
     ]))
   }
   return elements.map(value => visit(value) as AnyElement)
 }
 
-export function remapTemplateHosts(elements: readonly AnyElement[], mappings: ReadonlyMap<string, string>): AnyElement[] {
-  return transformBindings(elements, id => mappings.get(id) ?? id)
+export function remapTemplateHosts(elements: readonly AnyElement[], mappings: ReadonlyMap<string, string>,
+  connectionMappings: ReadonlyMap<string, string> = new Map()): AnyElement[] {
+  return transformBindings(elements, id => mappings.get(id) ?? id,
+    (hostId, id) => id === 'internal' ? id : connectionMappings.get(templateConnectionKey(hostId, id)) ?? id)
 }
 
 type Rect = Pick<AnyElement, 'x' | 'y' | 'w' | 'h'>

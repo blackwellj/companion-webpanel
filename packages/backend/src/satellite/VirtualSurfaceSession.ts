@@ -97,13 +97,13 @@ export class VirtualSurfaceSession extends EventEmitter {
     this.ws = null
   }
 
-  sendKeyPress(keyIndex: number, pressed: boolean): void {
+  sendKeyPress(keyIndex: number, pressed: boolean): boolean {
     if (this.status !== 'connected') {
       console.warn(`[VirtualSurface ${this.deviceId}] sendKeyPress ignoriert — status=${this.status}`)
-      return
+      return false
     }
     const pressedStr = pressed ? 'true' : 'false'
-    this.sendLine(`KEY-PRESS DEVICEID="${this.deviceId}" KEY=${keyIndex} PRESSED=${pressedStr}`)
+    return this.sendLine(`KEY-PRESS DEVICEID="${this.deviceId}" KEY=${keyIndex} PRESSED=${pressedStr}`)
   }
 
   getStatus(): VirtualSurfaceStatus {
@@ -295,9 +295,10 @@ export class VirtualSurfaceSession extends EventEmitter {
 
   // ─── Helpers ───────────────────────────────────────────────────────────────
 
-  private sendLine(line: string): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
+  private sendLine(line: string): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false
     this.ws.send(line + '\n')
+    return true
   }
 
   private setStatus(status: VirtualSurfaceStatus): void {

@@ -155,11 +155,11 @@ export class SatelliteClient extends EventEmitter {
    * Sendet einen Button-Press oder Release an Companion.
    * Erfordert eine aktive Subscription für den Button.
    */
-  press(page: number, row: number, col: number, pressed: boolean): void {
-    if (this.status !== 'connected') return
+  press(page: number, row: number, col: number, pressed: boolean): boolean {
+    if (this.status !== 'connected') return false
     const subId = `cwp/${page}/${row}/${col}`
     const pressedStr = pressed ? 'true' : 'false'
-    this.sendLine(`SUB-PRESS SUBID=${subId} PRESSED=${pressedStr}`)
+    return this.sendLine(`SUB-PRESS SUBID=${subId} PRESSED=${pressedStr}`)
   }
 
   /**
@@ -405,9 +405,10 @@ export class SatelliteClient extends EventEmitter {
     )
   }
 
-  private sendLine(line: string): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
+  private sendLine(line: string): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false
     this.ws.send(line + '\n')
+    return true
   }
 
   private setStatus(status: ClientStatus): void {

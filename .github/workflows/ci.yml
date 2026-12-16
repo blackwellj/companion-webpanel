@@ -55,6 +55,22 @@ jobs:
             sleep 1
           done
           node scripts/demo-integration.cjs
+      - name: Transfer rehearsal between two real Companion instances
+        env:
+          SOURCE_COMPANION_PORT: '18089'
+          TARGET_COMPANION_PORT: '18092'
+          REHEARSAL_SIDEKICK_PORT: '18093'
+          SIDEKICK_DISPOSABLE_DEMO: '1'
+        run: |
+          docker run -d --name companion-rehearsal-target -p 127.0.0.1:18092:8000 ghcr.io/bitfocus/companion/companion@sha256:ce3de678a3ad21b4d42d64fd02b38555400b3cdc779a6b568393a77baa297557
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:18092/api/connections >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:18092/api/connections >/dev/null
+          node scripts/rehearsal-two-rigs.cjs
       - name: Companion logs on failure
         if: failure()
-        run: docker logs companion-integration || true
+        run: |
+          docker logs companion-integration || true
+          docker logs companion-rehearsal-target || true

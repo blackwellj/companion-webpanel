@@ -1,5 +1,13 @@
 // ─── Settings Types (spiegeln CompanionWebpannelSettings.schema.json v1.8.0) ───
 
+export const MAX_DELETED_PANELS = 10
+
+export interface DeletedPanel {
+  panel: Panel
+  deletedAt: number
+  index: number
+}
+
 export interface Settings {
   version: '1.8.0'
   /** UI language code (e.g. 'de', 'en'). Applied to all clients without a per-device override. */
@@ -9,6 +17,8 @@ export interface Settings {
   activeHostId: string
   hosts: HostProfile[]
   panels: Panel[]
+  /** Editor-only recovery copies. Retained until restored or permanently removed. */
+  deletedPanels?: DeletedPanel[]
   /** Backend-Server-Konfiguration (optional — default port: 8080) */
   server?: { port?: number }
   /**
@@ -576,7 +586,7 @@ export function normalizeSettings(input: unknown, allowLegacy = false): Settings
     hostIds.add(host.id)
   }
   const panelIds = new Set<string>()
-  for (const panel of input.panels) {
+  const validatePanel = (panel: unknown) => {
     if (!object(panel) || typeof panel.id !== 'string' || !panel.id || panelIds.has(panel.id) ||
         typeof panel.name !== 'string' || !Array.isArray(panel.elements)) throw new Error('A panel in the settings is invalid.')
     panelIds.add(panel.id)
@@ -586,6 +596,18 @@ export function normalizeSettings(input: unknown, allowLegacy = false): Settings
           elementIds.has(element.id) || typeof element.type !== 'string') throw new Error('A widget in the settings is invalid.')
       if (!['x', 'y', 'w', 'h'].every(key => Number.isFinite(element[key]))) throw new Error('A widget position or size is invalid.')
       elementIds.add(element.id)
+    }
+  }
+  for (const panel of input.panels) validatePanel(panel)
+  if (input.deletedPanels !== undefined) {
+    if (!Array.isArray(input.deletedPanels) || input.deletedPanels.length > MAX_DELETED_PANELS)
+      throw new Error('The recently deleted panel list is invalid or full.')
+    for (const entry of input.deletedPanels) {
+      if (!object(entry) || typeof entry.deletedAt !== 'number' || !Number.isSafeInteger(entry.deletedAt) ||
+          entry.deletedAt < 0 || entry.deletedAt > 8_640_000_000_000_000 || typeof entry.index !== 'number' ||
+          !Number.isSafeInteger(entry.index) || entry.index < 0)
+        throw new Error('A recently deleted panel entry is invalid.')
+      validatePanel(entry.panel)
     }
   }
   if (input.settingsPath !== undefined && typeof input.settingsPath !== 'string') throw new Error('The settings file reference is invalid.')

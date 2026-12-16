@@ -50,6 +50,21 @@
         "$ref": "#/$defs/Panel"
       }
     },
+    "deletedPanels": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Editor-only recovery copies retained until restored or permanently removed.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["panel", "deletedAt", "index"],
+        "properties": {
+          "panel": { "$ref": "#/$defs/Panel" },
+          "deletedAt": { "type": "integer", "minimum": 0, "maximum": 8640000000000000 },
+          "index": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
     "language": {
       "type": "string",
       "description": "UI-Sprache (z.B. 'de', 'en'). Gilt als globaler Default; per-Gerät-Override via localStorage.",

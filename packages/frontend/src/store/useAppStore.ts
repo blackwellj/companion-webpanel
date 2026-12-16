@@ -17,6 +17,7 @@ import {
   VSessionStatusMessage,
   pageKey,
   defaultLayerFor,
+  MAX_DELETED_PANELS,
 } from '@cwp/shared'
 import {
   ViewPref,
@@ -138,6 +139,8 @@ export interface AppStore {
   renamePanel: (panelId: string, name: string) => void
   /** Panel löschen. Falls aktiv, wird das nächste Panel aktiviert. Gibt false zurück wenn es das letzte Panel ist. */
   deletePanel: (panelId: string) => boolean
+  restorePanel: (panelId: string) => boolean
+  removeDeletedPanel: (panelId: string) => boolean
   /**
    * Setzt den Zoom-Faktor eines Panels — geräte-lokal (viewPrefs), nicht in settings.
    * Manuell: klemmt auf [0.2, 2.0]. fit=true (vom Fit-Observer): weiter Bereich [0.05, 10].
@@ -522,12 +525,51 @@ export const useAppStore = create<AppStore>((rawSet, get) => {
     }),
 
   deletePanel: (panelId) => {
-    const { settings, activePanelId } = get()
-    if (!settings || settings.panels.length <= 1) return false
-    const remaining = settings.panels.filter((p) => p.id !== panelId)
-    const nextActive = activePanelId === panelId ? (remaining[0]?.id ?? null) : activePanelId
-    set({ settings: { ...settings, panels: remaining }, activePanelId: nextActive })
-    rememberActivePanel(remaining.find((p) => p.id === nextActive))
+    const { settings, activePanelId, mode, locked, accessRole } = get()
+    if (!settings || locked || accessRole === 'operator' || settings.panels.length <= 1) return false
+    const index = settings.panels.findIndex(panel => panel.id === panelId)
+    if (index === -1) return false
+    const deletedPanels = settings.deletedPanels ?? []
+    if (deletedPanels.length >= MAX_DELETED_PANELS) {
+      if (mode === 'edit') get().showToast({ kind: 'warn', text: 'Recently deleted is full. Restore or permanently remove a copy before deleting another panel.' })
+      return false
+    }
+    const panel = settings.panels[index]
+    const remaining = settings.panels.filter(p => p.id !== panelId)
+    const nextActive = activePanelId === panelId ? remaining[0].id : activePanelId
+    set(s => ({
+      settings: { ...settings, panels: remaining, deletedPanels: [{ panel, deletedAt: Date.now(), index }, ...deletedPanels] },
+      activePanelId: nextActive,
+      ...(activePanelId === panelId ? { selectedIds: new Set<string>() } : {}),
+      _undoStack: s._undoStack.filter(entry => entry.panelId !== panelId),
+      _redoStack: s._redoStack.filter(entry => entry.panelId !== panelId),
+    }))
+    rememberActivePanel(remaining.find(p => p.id === nextActive))
+    return true
+  },
+
+  restorePanel: (panelId) => {
+    const { settings, locked, accessRole } = get()
+    if (!settings || locked || accessRole === 'operator' || settings.panels.some(p => p.id === panelId)) return false
+    const entry = settings.deletedPanels?.find(record => record.panel.id === panelId)
+    if (!entry) return false
+    const panels = [...settings.panels]
+    // Preserve the ID for device links, but don't make legacy name-based links ambiguous.
+    const names = new Set(panels.map(p => p.name.trim().toLowerCase()))
+    let name = entry.panel.name
+    for (let i = 1; names.has(name.trim().toLowerCase()); i++) {
+      name = entry.panel.name + (i === 1 ? ' (restored)' : ' (restored ' + i + ')')
+    }
+    const panel = name === entry.panel.name ? entry.panel : { ...entry.panel, name }
+    panels.splice(Math.min(entry.index, panels.length), 0, panel)
+    set({ settings: { ...settings, panels, deletedPanels: settings.deletedPanels?.filter(record => record.panel.id !== panelId) } })
+    return true
+  },
+
+  removeDeletedPanel: (panelId) => {
+    const { settings, locked, accessRole } = get()
+    if (!settings || locked || accessRole === 'operator' || !settings.deletedPanels?.some(record => record.panel.id === panelId)) return false
+    set({ settings: { ...settings, deletedPanels: settings.deletedPanels.filter(record => record.panel.id !== panelId) } })
     return true
   },
 

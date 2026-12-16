@@ -6,6 +6,7 @@ import i18n, { getStoredLanguage } from '../i18n'
 const SETTINGS_URL = '/api/settings'
 export const CLIENT_ID = Math.random().toString(36).slice(2, 12)
 let revision: string | null = null
+export const getSettingsRevision = (): string | null => revision
 let savePending = false
 let loadCounter = 0
 

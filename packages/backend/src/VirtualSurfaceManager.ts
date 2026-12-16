@@ -97,13 +97,13 @@ export class VirtualSurfaceManager {
   /**
    * Leitet KEY-PRESS vom Frontend an die richtige Session weiter.
    */
-  handleVPress(deviceId: string, keyIndex: number, pressed: boolean): void {
+  handleVPress(deviceId: string, keyIndex: number, pressed: boolean): boolean {
     const session = this.sessions.get(deviceId)
     if (!session) {
       console.warn(`[VirtualSurfaceManager] Kein Session für deviceId "${deviceId}"`)
-      return
+      return false
     }
-    session.sendKeyPress(keyIndex, pressed)
+    return session.sendKeyPress(keyIndex, pressed)
   }
 
   /**

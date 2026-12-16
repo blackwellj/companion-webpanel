@@ -4,7 +4,7 @@ import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ClientServer } from './ClientServer'
 import { readSettingsFile, writeSettingsFile } from './settingsFiles'
-import type { Settings } from '@cwp/shared'
+import { normalizeSettings, type Settings } from '@cwp/shared'
 
 const initial: Settings = {
   version: '1.8.0', activeHostId: '', hosts: [],
@@ -56,5 +56,41 @@ describe('Sidekick persisted settings safety', () => {
       expect(fs.readFileSync(path.join(dir, backups[0]), 'utf8')).toBe(original)
       expect(readSettingsFile(file).server?.port).toBe(8080)
     } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('persists deleted layouts, rejects a stale resurrection, and restores the original ID after reopening', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sidekick-panel-recovery-'))
+    const file = path.join(dir, 'settings.json')
+    const removed = { ...initial.panels[0], id: 'tablet-link-stable-id', name: 'Second view' }
+    const two = { ...initial, panels: [...initial.panels, removed] }
+    const moved = { ...initial, deletedPanels: [{ panel: removed, deletedAt: 1234, index: 1 }] }
+    writeSettingsFile(file, two)
+    const server = new ClientServer(0, two, file, () => {})
+    try {
+      const uri = 'http://127.0.0.1:' + await server.ready() + '/api/settings'
+      const etag = (await fetch(uri)).headers.get('etag')!
+      const save = (s: Settings, revision: string) => fetch(uri, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'If-Match': revision }, body: JSON.stringify(s),
+      })
+      const archived = await save(moved, etag)
+      expect(archived.status).toBe(200)
+      expect((await save(two, etag)).status).toBe(412)
+      const reopened = readSettingsFile(file)
+      expect(reopened.panels).toEqual(initial.panels)
+      expect(reopened.deletedPanels?.[0].panel).toEqual(removed)
+      expect((await save({ ...reopened, panels: [...reopened.panels, reopened.deletedPanels![0].panel], deletedPanels: [] }, archived.headers.get('etag')!)).status).toBe(200)
+      const restored = readSettingsFile(file)
+      expect(restored.panels[1].id).toBe(removed.id)
+      expect(restored.deletedPanels).toEqual([])
+    } finally {
+      await server.close()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('does not accept identical live/archived panel IDs or an oversized archive', () => {
+    const archived = { panel: initial.panels[0], index: 0, deletedAt: 0 }
+    expect(() => normalizeSettings({ ...initial, deletedPanels: [archived] })).toThrow(/panel/)
+    expect(() => normalizeSettings({ ...initial, deletedPanels: Array(11).fill(archived) })).toThrow(/recently deleted/)
   })
 })

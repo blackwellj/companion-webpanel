@@ -35,6 +35,29 @@ export async function reloadSettings(): Promise<boolean> {
   }
 }
 
+function downloadLocalDraft(): void {
+  const settings = useAppStore.getState().settings
+  if (!settings) return
+  const payload = new Blob([JSON.stringify(settings, null, 2) + '\n'], { type: 'application/json' })
+  const url = URL.createObjectURL(payload)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'sidekick-unsaved-draft.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function showSaveConflictNotice(saveBlocked: boolean): void {
+  useAppStore.getState().showToast({
+    kind: 'warn', sticky: true,
+    text: saveBlocked
+      ? 'Save blocked: another editor saved first. Your local edits are still here.'
+      : 'Another editor saved changes. Your local edits are still here, but cannot overwrite their version.',
+    action: { label: 'Reload and discard local edits', run: () => void reloadSettings() },
+    secondaryAction: { label: 'Download my unsaved draft', run: downloadLocalDraft },
+  })
+}
+
 export function useSettings(): { saveSettings: (s: Settings) => Promise<boolean> } {
   const setSettings = useAppStore((s) => s.setSettings)
   const dirty = useAppStore(selectDirty)
@@ -70,10 +93,7 @@ export function useSettings(): { saveSettings: (s: Settings) => Promise<boolean>
         body: JSON.stringify(updated),
       })
       if (res.status === 412) {
-        useAppStore.getState().showToast({
-          kind: 'warn', text: 'Settings changed in another window. Your edits are still here. Reload the saved version to resolve the conflict.',
-          sticky: true, action: { label: 'Reload and discard local edits', run: () => void reloadSettings() },
-        })
+        showSaveConflictNotice(true)
         return false
       }
       if (!res.ok) {

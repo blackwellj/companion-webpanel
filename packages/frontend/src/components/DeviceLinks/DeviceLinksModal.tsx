@@ -76,6 +76,7 @@ export function DeviceLinksModal({ onClose }: Props) {
   const currentOrigin = window.location.origin
   const [origins, setOrigins] = useState<string[]>([currentOrigin])
   const [origin, setOrigin] = useState(currentOrigin)
+  const remote = !isLoopbackHost(new URL(origin).hostname)
 
   useEffect(() => {
     let cancelled = false
@@ -85,7 +86,7 @@ export function DeviceLinksModal({ onClose }: Props) {
         if (cancelled) return
         const all = deviceLinkOrigins(currentOrigin, info, import.meta.env.DEV)
         setOrigins(all)
-        setOrigin(all[0])
+        setOrigin(all.find(candidate => !isLoopbackHost(new URL(candidate).hostname)) ?? all[0])
       })
       .catch(() => { /* ohne Backend-Info bleibt die aktuelle Adresse die einzige Option */ })
     return () => { cancelled = true }
@@ -100,11 +101,13 @@ export function DeviceLinksModal({ onClose }: Props) {
 
   const panel = panels.find((p) => p.id === panelId)
   const url = useMemo(
-    () => buildDeviceUrl(origin, { panel: panel?.name, kiosk, lock, lang: lang || undefined }),
-    [origin, panel?.name, kiosk, lock, lang],
+    () => buildDeviceUrl(origin, { panelId: panel?.id, kiosk, lock, lang: lang || undefined }),
+    [origin, panel?.id, kiosk, lock, lang],
   )
 
+  const preview = buildDeviceUrl(currentOrigin, { panelId: panel?.id, kiosk, lock, lang: lang || undefined })
   const handleCopy = async () => {
+    if (!remote || !panel) return
     let ok = false
     try {
       // navigator.clipboard gibt es nur in sicheren Kontexten (https / localhost) —
@@ -163,7 +166,7 @@ export function DeviceLinksModal({ onClose }: Props) {
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <div style={LBL}>{t('deviceLinks.address')}</div>
-            <select style={SELECT} value={origin} onChange={(e) => setOrigin(e.target.value)}>
+            <select style={SELECT} aria-label={t('deviceLinks.address')} value={origin} onChange={(e) => setOrigin(e.target.value)}>
               {origins.map((o) => {
                 let local = false
                 try { local = isLoopbackHost(new URL(o).hostname) } catch { /* ungültig → nicht markieren */ }
@@ -177,7 +180,7 @@ export function DeviceLinksModal({ onClose }: Props) {
           </div>
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
             <div style={LBL}>{t('deviceLinks.panel')}</div>
-            <select style={SELECT} value={panelId} onChange={(e) => setPanelId(e.target.value)}>
+            <select style={SELECT} aria-label={t('deviceLinks.panel')} value={panelId} onChange={(e) => setPanelId(e.target.value)}>
               {panels.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
@@ -207,9 +210,10 @@ export function DeviceLinksModal({ onClose }: Props) {
 
         {/* Ergebnis */}
         <div>
-          <div style={LBL}>{t('deviceLinks.link')}</div>
+          <div style={LBL}>{t(remote ? 'deviceLinks.link' : 'deviceLinks.localPreview')}</div>
           <input
             ref={urlInputRef}
+            aria-label={t(remote ? 'deviceLinks.link' : 'deviceLinks.localPreview')}
             readOnly
             value={url}
             onFocus={(e) => e.currentTarget.select()}
@@ -220,13 +224,13 @@ export function DeviceLinksModal({ onClose }: Props) {
             }}
           />
           <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <button style={btn(true)} onClick={handleCopy}>
+            {remote && panel && <button style={btn(true)} onClick={handleCopy}>
               <span className="material-icons" style={{ fontSize: 16 }}>{copied ? 'check' : 'content_copy'}</span>
-              {copied ? t('deviceLinks.copied') : t('deviceLinks.copy')}
-            </button>
-            <button style={btn(false)} onClick={() => window.open(url, '_blank', 'noopener')}>
+              {copied ? t('deviceLinks.copied') : t('deviceLinks.copyTablet')}
+            </button>}
+            <button style={btn(false)} disabled={!panel} onClick={() => window.open(preview, '_blank', 'noopener')}>
               <span className="material-icons" style={{ fontSize: 16 }}>open_in_new</span>
-              {t('deviceLinks.open')}
+              {t('deviceLinks.previewHere')}
             </button>
           </div>
         </div>

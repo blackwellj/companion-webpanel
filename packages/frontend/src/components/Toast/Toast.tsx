@@ -36,7 +36,7 @@ export function Toast() {
       style={{
         position: 'fixed', left: '50%', bottom: 24, transform: 'translateX(-50%)',
         zIndex: 2000, maxWidth: 'min(640px, calc(100vw - 32px))',
-        display: 'flex', alignItems: 'center', gap: 10,
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10,
         padding: '10px 12px 10px 14px',
         background: '#1a2030', color: '#e9edf2',
         border: `1px solid ${color}`, borderRadius: 8,
@@ -46,6 +46,12 @@ export function Toast() {
     >
       <span className="material-icons" style={{ fontSize: 18, color, flexShrink: 0 }}>{KIND_ICON[toast.kind]}</span>
       <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{toast.text}</span>
+      {toast.secondaryAction && (
+        <button onClick={toast.secondaryAction.run} style={{ color: '#e9edf2', background: 'transparent',
+          border: '1px solid ' + color, borderRadius: 6, minHeight: 32, padding: '0 10px', cursor: 'pointer' }}>
+          {toast.secondaryAction.label}
+        </button>
+      )}
       {toast.action && (
         <button
           onClick={() => { toast.action?.run(); clearToast() }}

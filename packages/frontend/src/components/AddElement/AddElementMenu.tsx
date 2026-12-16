@@ -6,7 +6,8 @@
  * canvasPos = Zielposition auf dem Canvas — linke obere Ecke des neuen Elements.
  */
 import { newId } from '../../utils/editorIds'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../store/useAppStore'
 import type { AnyElement, CompanionRef } from '@cwp/shared'
@@ -14,6 +15,7 @@ import { compactLayout } from '../../utils/pickerUtils'
 import { CompanionButtonPickerDialog } from './CompanionButtonPickerDialog'
 import { ChannelStripWizard } from './ChannelStripWizard'
 import { ModuleItemPicker } from './ModuleItemPicker'
+import { CustomVariablePicker } from './CustomVariablePicker'
 import { VirtualCompanionDeckWizard } from './VirtualCompanionDeckWizard'
 
 export interface AddElementMenuProps {
@@ -49,45 +51,57 @@ function makeDefault(
 export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddElementMenuProps) {
   const { t } = useTranslation()
   const addElement = useAppStore((s) => s.addElement)
+  const addElements = useAppStore((s) => s.addElements)
+  const selectElement = useAppStore((s) => s.selectElement)
+  const titleId = useId()
   const settings = useAppStore((s) => s.settings)
   const sessionStatus = useAppStore((s) => s.sessionStatus)
   const menuRef = useRef<HTMLDivElement>(null)
+  const [section, setSection] = useState<'display' | 'control'>('display')
   const [pickerOpen, setPickerOpen] = useState<"companionButton" | "meter" | null>(null)
-  const [moduleOpen, setModuleOpen] = useState(false)
+  const [moduleOpen, setModuleOpen] = useState<'any' | 'variable' | 'action' | null>(null)
+  const [customVariableOpen, setCustomVariableOpen] = useState(false)
   const [inputKind,setInputKind] = useState<'fader'|'text'|null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
   const [deckWizardOpen, setDeckWizardOpen] = useState(false)
 
-  const MENU_ITEMS = [
-    {type:'navigation' as const,label:'Page navigation / banks',icon:'▦'},
-    {type:'health' as const,label:'Connection status',icon:'●'},
-    {type:'multiview' as const,label:'Video multiview',icon:'▥'},
-    { type: 'streamVideo' as const, label: 'Stream video', icon: '▶' },
-    { type: 'streamChat' as const, label: 'Stream chat', icon: '▤' },
-    { type: 'webWidget' as const, label: 'Web widget', icon: '▣' },
-    { type: 'moduleItem' as const, label: 'Module item', icon: '◇' },
-    { type: 'nativeChannelStrip' as const,label:'Native channel strip',icon:'▥' },
-    { type: 'moduleFader' as const, label: 'Native fader', icon: '🎚' },
-    { type: 'moduleText' as const, label: 'Text input', icon: '▤' },
-    { type: 'companionButton' as const,       label: t('addElement.companionButton'), icon: '⊞' },
-    { type: 'virtualCompanionDeck' as const,  label: t('addElement.virtualDeck'),     icon: '\u25a6' },
-    { type: 'meter' as const,                 label: 'Companion level meter',     icon: '▂▅▇' },
-    { type: 'channelStrip' as const,          label: t('addElement.channelStrip'),    icon: '🎚' },
-    { type: 'label' as const,                 label: t('addElement.label'),           icon: 'T' },
-    { type: 'shape' as const,                 label: t('addElement.shape'),           icon: '▭' },
+  type AddItem = 'navigation' | 'health' | 'multiview' | 'streamVideo' | 'streamChat' | 'webWidget' | 'liveValue' | 'deviceAction' | 'customVariable' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'meter' | 'label' | 'shape'
+  type Item = { type: AddItem; label: string; icon: string }
+  const display: Item[] = [
+    { type: 'label', label: t('addElement.label'), icon: 'T' },
+    { type: 'shape', label: t('addElement.shape'), icon: '▭' },
+    { type: 'webWidget', label: 'Web widget', icon: '▣' },
+    { type: 'streamVideo', label: 'Stream video', icon: '▶' },
+    { type: 'streamChat', label: 'Stream chat', icon: '▤' },
+    { type: 'liveValue', label: 'Live value', icon: '↻' },
+    { type: 'meter', label: 'Companion level meter', icon: '▥' },
+    { type: 'multiview', label: 'Video multiview', icon: '▦' },
+    { type: 'navigation', label: 'Page navigation', icon: '▦' },
+    { type: 'health', label: 'Connection status', icon: '●' },
   ]
-
+  const control: Item[] = [
+    { type: 'companionButton', label: t('addElement.companionButton'), icon: '⊞' },
+    { type: 'deviceAction', label: 'Device action', icon: '▶' },
+  ]
+  const advanced: Item[] = [
+    { type: 'moduleItem', label: 'Module item', icon: '◇' },
+    { type: 'moduleText', label: 'Text input', icon: '▤' },
+    { type: 'moduleFader', label: 'Native fader', icon: '↕' },
+    { type: 'nativeChannelStrip', label: 'Native channel strip', icon: '▥' },
+    { type: 'virtualCompanionDeck', label: t('addElement.virtualDeck'), icon: '▦' },
+    { type: 'channelStrip', label: t('addElement.channelStrip'), icon: '▥' },
+  ]
   // Schließen bei Klick außerhalb (nur wenn Picker/Wizard nicht offen)
   useEffect(() => {
-    if (inputKind || moduleOpen || pickerOpen || wizardOpen || deckWizardOpen) return
+    if (inputKind || moduleOpen || customVariableOpen || pickerOpen || wizardOpen || deckWizardOpen) return
     const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
     }
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
-  }, [inputKind, moduleOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
+  }, [inputKind, moduleOpen, customVariableOpen, pickerOpen, wizardOpen, deckWizardOpen, onClose])
 
-  const handleSelect = (type: 'navigation' | 'health' | 'multiview' | 'streamVideo' | 'streamChat' | 'webWidget' | 'nativeChannelStrip' | 'moduleFader' | 'moduleText' | 'moduleItem' | 'companionButton' | 'virtualCompanionDeck' | 'channelStrip' | 'meter' | 'label' | 'shape') => {
+  const handleSelect = (type: AddItem) => {
     if(type==='navigation'||type==='health'||type==='multiview'){addElement(panelId,{id:newId(),type:'productionTool',tool:type,text:type==='navigation'?'Pages / banks':type==='health'?'Connections':'Multiview',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:type==='multiview'?640:320,h:type==='multiview'?360:type==='health'?160:70,z:0,feeds:[],columns:2});onClose();return}
     if(type==='streamVideo'||type==='streamChat'||type==='webWidget') {
       const mediaKind=type==='streamVideo'?'video':type==='streamChat'?'chat':'web'
@@ -95,7 +109,10 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
     }
     if(type==='nativeChannelStrip'){addElement(panelId,{id:newId(),type:'nativeChannelStrip',x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:180,h:720,z:0,text:'Channel',meterMin:-60,meterMax:0,controls:{}});onClose();return}
     if (type === 'moduleFader' || type === 'moduleText') { setInputKind(type === 'moduleFader' ? 'fader' : 'text'); return }
-    if (type === 'moduleItem') { setModuleOpen(true); return }
+    if (type === 'customVariable') { setCustomVariableOpen(true); return }
+    if (type === 'liveValue') { setModuleOpen('variable'); return }
+    if (type === 'deviceAction') { setModuleOpen('action'); return }
+    if (type === 'moduleItem') { setModuleOpen('any'); return }
     if (type === 'companionButton' || type === 'meter') {
       setPickerOpen(type)
       return
@@ -128,10 +145,7 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
       canvasPos,
       72,
     )
-    refs.forEach((ref, i) => {
-      const pos = positions[i] ?? canvasPos
-      addElement(panelId, makeDefault('companionButton', pos, ref))
-    })
+    addElements(panelId, refs.map((ref, i) => makeDefault('companionButton', positions[i] ?? canvasPos, ref)))
     onClose()
   }
 
@@ -148,53 +162,63 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
   }
 
   const menuHeight = Math.max(0, Math.min(560, window.innerHeight - 16))
-  return (
+  const menuWidth = Math.max(0, Math.min(270, window.innerWidth - 16))
+  const popupActive = !inputKind && !moduleOpen && !customVariableOpen && !pickerOpen && !wizardOpen && !deckWizardOpen
+  const itemButton = ({ type, label, icon }: Item) => <button type="button" key={type} className="sidekick-add-widget"
+    onClick={() => handleSelect(type)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'transparent', border: 0, textAlign: 'left', padding: '7px 12px', fontSize: 13, color: '#e9edf2', cursor: 'pointer' }}
+    onMouseEnter={e => (e.currentTarget.style.background = '#243040')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+    <span aria-hidden="true" style={{ fontSize: 14, color: '#80baff', width: 16, textAlign: 'center' }}>{icon}</span>{label}
+  </button>
+  const sectionHeading = { margin: 0, padding: '8px 12px 4px', color: '#c8ddf4', fontSize: 12, fontWeight: 700 }
+  return createPortal(
     <>
-      <div
-        ref={menuRef}
+      {popupActive && <div ref={menuRef} role="dialog" aria-labelledby={titleId} onKeyDown={event => {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() }
+      }}
         style={{
           position: 'fixed',
-          left: Math.max(0, Math.min(screenPos.x, window.innerWidth - 246)),
+          left: Math.max(0, Math.min(screenPos.x, window.innerWidth - menuWidth - 8)),
           top: Math.max(0, Math.min(screenPos.y, window.innerHeight - menuHeight - 8)),
-          background: '#1a2030',
-          border: '1px solid #2a3344',
-          borderRadius: 8,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
-          zIndex: 1000,
-          minWidth: 180,
-          maxHeight: menuHeight,
-          overflowY: 'auto',
-          userSelect: 'none',
+          width: menuWidth, background: '#1a2030', color: '#e9edf2', border: '1px solid #39465a', borderRadius: 8,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.5)', zIndex: 1000, maxHeight: menuHeight, overflowY: 'auto', userSelect: 'none', boxSizing: 'border-box',
         }}
       >
-        <div style={{ padding: '6px 0' }}>
-          {MENU_ITEMS.map(({ type, label, icon }) => (
-            <button
-              type="button"
-              key={type}
-              onClick={() => handleSelect(type)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: 'transparent', border: 0, textAlign: 'left',
-                padding: '9px 14px',
-                fontSize: 13, color: '#e9edf2', cursor: 'pointer',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = '#243040')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-            >
-              <span style={{ fontSize: 14, color: '#4a9eff', width: 16, textAlign: 'center' }}>{icon}</span>
-              {label}
-            </button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 12px', borderBottom: '1px solid #39465a' }}>
+          <strong id={titleId}>Add widget</strong><button type="button" onClick={onClose} aria-label="Close Add widget">×</button>
         </div>
-      </div>
+        <nav aria-label="What do you want to add?" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: '8px 10px', borderBottom: '1px solid #39465a' }}>
+          <button type="button" autoFocus aria-pressed={section === 'display'} onClick={() => setSection('display')}>Display something</button>
+          <button type="button" aria-pressed={section === 'control'} onClick={() => setSection('control')}>Control something</button>
+          <button type="button" style={{ gridColumn: '1 / -1' }} onClick={() => handleSelect('customVariable')}>Edit a value</button>
+        </nav>
+        {section === 'display'
+          ? <section aria-label="Display widgets">{display.map(itemButton)}</section>
+          : <section aria-label="Control widgets">{control.map(itemButton)}</section>}
+        <details style={{ borderTop: '1px solid #39465a', marginTop: 6 }}>
+          <summary style={{ ...sectionHeading, cursor: 'pointer', paddingBottom: 8 }}>Advanced widgets</summary>
+          {advanced.map(itemButton)}
+        </details>
+      </div>}
 
+      {customVariableOpen && <CustomVariablePicker onClose={onClose} onConfirm={(binding, title) => {
+        const id = newId(), x = Math.round(canvasPos.x), y = Math.round(canvasPos.y)
+        const input: AnyElement = { id, type: 'moduleInput', inputKind: 'text', x, y, w: 280, h: 90, z: 0, text: title,
+          action: { hostId: binding.hostId, connectionId: 'internal', definitionId: 'custom_variable_set_value', options: { name: binding.name, create: false, value: '' } },
+          parameter: 'value', readback: binding, requireReadback: true, min: 0, max: 100, step: 1 }
+        addElements(panelId, [input,
+          { id: newId(), type: 'label', x, y: y + 96, w: 92, h: 32, z: 0, text: 'Observed:', style: { fontSize: 14 } },
+          { id: newId(), type: 'label', x: x + 92, y: y + 96, w: 188, h: 32, z: 0, text: title + ' readback', variable: binding, style: { fontSize: 16 } },
+        ])
+        selectElement(id, false)
+        onClose()
+      }} />}
       {inputKind && <ModuleItemPicker actionOnly onClose={onClose} onConfirm={()=>{}} onAction={(action,text)=>{
         const keys=Object.keys(action.options).filter(k=>typeof action.options[k]===(inputKind==='fader'?'number':'string'))
         const id=newId()
         addElement(panelId,{id,type:'moduleInput',inputKind,x:Math.round(canvasPos.x),y:Math.round(canvasPos.y),w:inputKind==='fader'?100:260,h:inputKind==='fader'?240:90,z:0,text,action,parameter:keys[0]??'',min:0,max:100,step:1,orientation:'vertical'})
         onClose()
       }} />}
-      {moduleOpen && <ModuleItemPicker onClose={onClose} onConfirm={(variable, text) => {
+      {moduleOpen && <ModuleItemPicker variableOnly={moduleOpen === 'variable'} actionOnly={moduleOpen === 'action'} onClose={onClose} onConfirm={(variable, text) => {
         const id = newId()
         addElement(panelId, { id, type: 'label', x: Math.round(canvasPos.x), y: Math.round(canvasPos.y), w: 200, h: 40, z: 0, text, variable, style: {} })
         onClose()
@@ -230,6 +254,6 @@ export function AddElementMenu({ screenPos, canvasPos, panelId, onClose }: AddEl
           onClose={() => { setDeckWizardOpen(false); onClose() }}
         />
       )}
-    </>
+    </>, document.body
   )
 }

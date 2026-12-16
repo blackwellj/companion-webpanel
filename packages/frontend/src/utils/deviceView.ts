@@ -131,10 +131,29 @@ export function resolvePanelRef(panels: Panel[], ref: string | null): string | n
   return panels.find((p) => p.name.trim().toLowerCase() === lower)?.id ?? null
 }
 
+/** Returns the unresolved explicit destination, including ambiguous legacy names. */
+export function unavailableLinkedPanel(panels: Panel[]): string | null {
+  const id = urlParam('panelId')
+  if (id !== null) return panels.some(p => p.id === id) ? null : id || '(no panel ID)'
+  const legacy = urlParam('panel')
+  if (legacy === null) return null
+  return resolveLegacyPanel(panels, legacy) ? null : legacy || '(no panel)'
+}
+
+function resolveLegacyPanel(panels: Panel[], ref: string | null): string | null {
+  if (!ref) return null
+  const id = panels.find(p => p.id === ref)
+  if (id) return id.id
+  const matches = panels.filter(p => p.name.trim().toLowerCase() === ref.trim().toLowerCase())
+  return matches.length === 1 ? matches[0].id : null
+}
+
 /** Start-Panel dieses Geräts: URL-Parameter → zuletzt aktives Panel → erstes Panel. */
 export function pickInitialPanelId(panels: Panel[]): string | null {
+  if (unavailableLinkedPanel(panels) !== null) return null
   return (
-    resolvePanelRef(panels, urlParam('panel')) ??
+    urlParam('panelId') ??
+    resolveLegacyPanel(panels, urlParam('panel')) ??
     resolvePanelRef(panels, lsGet(LS_ACTIVE_PANEL)) ??
     panels[0]?.id ??
     null
@@ -145,7 +164,8 @@ export function pickInitialPanelId(panels: Panel[]): string | null {
 export function rememberActivePanel(panel: Panel | null | undefined): void {
   if (!panel) return
   lsSet(LS_ACTIVE_PANEL, panel.id)
-  setUrlParam('panel', panel.name)
+  setUrlParam('panelId', panel.id)
+  setUrlParam('panel', null)
 }
 
 // ─── Kiosk / Lock ────────────────────────────────────────────────────────────
@@ -174,6 +194,7 @@ export function persistLocked(value: boolean): void {
 export interface DeviceUrlOptions {
   /** Panel-Name (oder ID) */
   panel?: string
+  panelId?: string
   kiosk?: boolean
   lock?: boolean
   /** Sprachcode, z.B. 'de' — weglassen = Geräte-Einstellung bleibt */
@@ -188,7 +209,8 @@ export interface DeviceUrlOptions {
  */
 export function buildDeviceUrl(origin: string, opts: DeviceUrlOptions): string {
   const params = new URLSearchParams()
-  if (opts.panel) params.set('panel', opts.panel)
+  if (opts.panelId) params.set('panelId', opts.panelId)
+  else if (opts.panel) params.set('panel', opts.panel)
   if (opts.kiosk) params.set('kiosk', '1')
   if (opts.lock) params.set('lock', '1')
   if (opts.lang) params.set('lang', opts.lang)

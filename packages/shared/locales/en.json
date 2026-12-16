@@ -418,6 +418,9 @@
     "matt": "Plastic matte grained"
   },
   "deviceLinks": {
+    "copyTablet": "Copy tablet link",
+    "previewHere": "Preview on this computer",
+    "localPreview": "Local preview link",
     "title": "Device links",
     "intro": "Create an address for another device (tablet, second PC, kiosk monitor). The address defines panel, kiosk and show lock — save it on the device as a bookmark or start page.",
     "address": "Address of this computer",

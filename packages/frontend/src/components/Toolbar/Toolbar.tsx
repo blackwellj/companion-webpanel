@@ -14,7 +14,7 @@ import { SidekickLinkBadge } from './SidekickLinkBadge'
  */
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAppStore, selectDirty, selectZoom, selectAutoZoom } from '../../store/useAppStore'
+import { useAppStore, selectDirty, selectZoom, selectAutoZoom, selectCanUndo, selectCanRedo } from '../../store/useAppStore'
 import { hasFixedCanvas } from '../../utils/deviceView'
 import { AddElementMenu } from '../AddElement/AddElementMenu'
 import { ZoomControl } from './ZoomControl'
@@ -70,13 +70,14 @@ function statusLabel(status: SessionStatus | undefined, t: (key: string) => stri
 }
 
 const s: React.CSSProperties = {
-  height: 56,
   minHeight: 56,
   background: 'linear-gradient(to bottom, #1e2840, #161e2e)',
   borderBottom: '1px solid #2a3344',
   display: 'flex',
   alignItems: 'center',
-  padding: '0 12px',
+  padding: '8px 12px',
+  boxSizing: 'border-box',
+  flexWrap: 'wrap',
   gap: 8,
   userSelect: 'none',
   flexShrink: 0,
@@ -154,6 +155,11 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
   const operator = useAppStore(s => s.accessRole === 'operator')
   const setLocked = useAppStore((s) => s.setLocked)
   const setKiosk = useAppStore((s) => s.setKiosk)
+  const canUndo = useAppStore(selectCanUndo)
+  const canRedo = useAppStore(selectCanRedo)
+  const undo = useAppStore(s => s.undo)
+  const redo = useAppStore(s => s.redo)
+
   // Rückmeldung am Save-Button: grün = gespeichert, rot = fehlgeschlagen
   const [saveFlash, setSaveFlash] = useState<'ok' | 'fail' | null>(null)
   // Panel-ID, deren Löschen gerade bestätigt werden muss (zweiter Klick löscht)
@@ -185,6 +191,16 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
     return () => document.removeEventListener('mousedown', handler)
   }, [dropdownOpen])
 
+  function visibleInsertionPoint() {
+    const bounds = document.querySelector('[data-sidekick-canvas-viewport]')?.getBoundingClientRect()
+    const origin = document.querySelector('[data-sidekick-canvas-origin]')?.getBoundingClientRect()
+    if (!bounds || !origin || !zoom) return { x: 32, y: 32 }
+    const clamp = (value: number, max: number) => Math.round(Math.min(Math.max(0, max - 16), Math.max(0, value)))
+    return {
+      x: clamp(((Math.max(bounds.left, origin.left) + Math.min(bounds.right, origin.right)) / 2 - origin.left) / zoom - 60, origin.width / zoom),
+      y: clamp(((Math.max(bounds.top, origin.top) + Math.min(bounds.bottom, origin.bottom)) / 2 - origin.top) / zoom - 24, origin.height / zoom),
+    }
+  }
   return (
     <div style={s}>
       {/* Panel-Auswahl Dropdown */}
@@ -408,9 +424,10 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
       {(mode === 'edit' || dirty) && (
         <button
           onClick={handleSaveClick}
+          aria-label="Save"
           title={dirty ? `${t('toolbar.save')} — ${t('toolbar.unsavedChanges')}` : t('toolbar.save')}
           style={{
-            width: 32, height: 32, padding: 0,
+            minWidth: 32, height: 32, padding: "0 8px", gap: 5,
             borderRadius: 6,
             border: `1px solid ${saveColor ?? (dirty ? '#ff8a3d' : '#2a3344')}`,
             background: saveFlash === 'ok' ? 'rgba(33,208,122,0.18)' : saveFlash === 'fail' ? 'rgba(255,90,95,0.18)' : '#1a2030',
@@ -423,7 +440,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
             position: 'relative',
           }}
         >
-          <span className="material-icons" style={{ fontSize: 18 }}>save</span>
+          <span className="material-icons" aria-hidden="true" style={{ fontSize: 18 }}>save</span><span>Save</span>
           {dirty && !saveFlash && (
             <span style={{
               position: 'absolute', top: -3, right: -3, width: 9, height: 9,
@@ -434,6 +451,17 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
       )}
 
       <div style={dividerStyle} />
+
+      {mode === 'edit' && (
+        <div role="group" aria-label="Edit history" style={{ display: 'flex', gap: 4 }}>
+          <button style={iconButtonStyle(false)} title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" disabled={!canUndo} onClick={undo}>
+            <span aria-hidden="true" className="material-icons" style={{ fontSize: 18 }}>undo</span>
+          </button>
+          <button style={iconButtonStyle(false)} title="Redo (Ctrl/Cmd+Shift+Z or Ctrl+Y)" aria-label="Redo" disabled={!canRedo} onClick={redo}>
+            <span aria-hidden="true" className="material-icons" style={{ fontSize: 18 }}>redo</span>
+          </button>
+        </div>
+      )}
 
       {/* Mode Toggle — Edit ist bei aktivem Show-Lock gesperrt */}
       <button style={modeButtonStyle(mode === 'view')} onClick={() => mode !== 'view' && onToggleMode()} title={t('toolbar.viewMode')}>
@@ -453,11 +481,11 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
           <div style={dividerStyle} />
           <button
             ref={addBtnRef}
-            style={iconButtonStyle(addMenuOpen)}
+            style={{ ...iconButtonStyle(addMenuOpen), width: "auto", padding: "0 8px", gap: 5 }}
             onClick={handleAddClick}
             title={t('toolbar.addElement')}
           >
-            <span className="material-icons" style={{ fontSize: 20 }}>add</span>
+            <span className="material-icons" aria-hidden="true" style={{ fontSize: 20 }}>add</span>{t('toolbar.addElement')}
           </button>
 
           <button
@@ -627,10 +655,7 @@ export function Toolbar({ mode, onToggleMode, onOpenHostManager, onOpenHelp, onO
       {addMenuOpen && activePanel && (
         <AddElementMenu
           screenPos={getAddMenuPos()}
-          canvasPos={{
-            x: (activePanel.canvas?.width ?? 1920) / 2,
-            y: (activePanel.canvas?.height ?? 1080) / 2,
-          }}
+          canvasPos={visibleInsertionPoint()}
           panelId={activePanel.id}
           onClose={() => setAddMenuOpen(false)}
         />

@@ -37,3 +37,48 @@ export function importTemplate(raw:string,x:number,y:number):AnyElement[]{
  return data.elements.map(e=>({...copyElementIdentity(e),x:x+e.x-left,y:y+e.y-top}))
 }
 export function downloadTemplate(elements:AnyElement[],name:string){const url=URL.createObjectURL(new Blob([exportTemplate(elements,name)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name.replace(/[^a-zA-Z0-9_-]/g,'_')+'.cwp.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+export function templateHostIds(elements: readonly AnyElement[]): string[] {
+  const found = new Set<string>()
+  transformBindings(elements, id => { if (id) found.add(id); return id })
+  return [...found].sort()
+}
+
+/** Only rewrite structural host references; Companion action option values are opaque. */
+function transformBindings(elements: readonly AnyElement[], resolve: (id: string) => string): AnyElement[] {
+  const visit = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visit)
+    if (!value || typeof value !== 'object') return value
+    return Object.fromEntries(Object.entries(value).map(([key, field]) => [key,
+      key === 'options' ? field : key === 'hostId' && typeof field === 'string' ? resolve(field) :
+        key === 'hostIds' && Array.isArray(field) ? field.map(id => typeof id === 'string' ? resolve(id) : id) : visit(field),
+    ]))
+  }
+  return elements.map(value => visit(value) as AnyElement)
+}
+
+export function remapTemplateHosts(elements: readonly AnyElement[], mappings: ReadonlyMap<string, string>): AnyElement[] {
+  return transformBindings(elements, id => mappings.get(id) ?? id)
+}
+
+type Rect = Pick<AnyElement, 'x' | 'y' | 'w' | 'h'>
+export function templatePlacement(existing: readonly Rect[], incoming: readonly Rect[], size?: { width: number; height: number }): { x: number; y: number; fits: boolean } {
+  if (!incoming.length) return { x: 20, y: 20, fits: true }
+  const left = Math.min(...incoming.map(e => e.x)), top = Math.min(...incoming.map(e => e.y))
+  const w = Math.max(...incoming.map(e => e.x + e.w)) - left, h = Math.max(...incoming.map(e => e.y + e.h)) - top
+  const x = Math.max(20, ...existing.map(e => e.x + e.w + 20))
+  const y = Math.max(20, ...existing.map(e => e.y + e.h + 20))
+  const maxX = size?.width ?? Math.max(x + w + 20, 1280)
+  const maxY = size?.height ?? Math.max(y + h + 20, 720)
+  const pointsX = [...new Set([20, 0, ...existing.map(e => e.x + e.w + 20)])].sort((a,b)=>a-b)
+  const pointsY = [...new Set([20, 0, ...existing.map(e => e.y + e.h + 20)])].sort((a,b)=>a-b)
+  const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+  const candidates = [{ x: 20, y: 20 }, { x, y: 20 }, { x: 20, y }]
+  for (const y of pointsY.slice(0,80)) for (const x of pointsX.slice(0,80)) candidates.push({x,y})
+  for (const point of candidates) {
+    if (point.x < 0 || point.y < 0 || point.x + w > maxX || point.y + h > maxY) continue
+    const r = { ...point, w, h }
+    if (!existing.some(e => overlaps(r, e))) return { ...point, fits: true }
+  }
+  return { x: 20, y, fits: !size }
+}

@@ -10,8 +10,7 @@ export function MediaWidget({ element, mode, contained = false }: {
   const live = mode === 'view'
   const shared = useLiveVariable(element.urlVariable, live, 1800)
   const event = useLiveVariable(element.externalEventVariable, live, 1800)
-  const { src, openUrl, configured, isVenuePage } = mediaWidgetSource(element, shared, event, window.location.origin)
-  const framed = Boolean(src) && !(element.mediaKind === 'video' && element.source === 'direct')
+  const { src, openUrl, configured } = mediaWidgetSource(element, shared, event, window.location.origin)
   const [revision, setRevision] = useState(0)
   const actions = live && <>
     {src && <button type="button" aria-label="Reload source" onClick={() => setRevision(n => n + 1)}>Reload</button>}
@@ -29,33 +28,31 @@ export function MediaWidget({ element, mode, contained = false }: {
     border: '1px solid #46566b', borderRadius: 6, boxSizing: 'border-box', color: '#e9edf2',
     pointerEvents: live ? 'auto' : 'none', touchAction: 'auto',
   }}>
-    {element.showHeader !== false && <div style={{ minHeight: 30, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', background: '#243244', fontSize: 12 }}>
+    {element.showHeader !== false && <div style={{ minHeight: 30, flexShrink: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, padding: '0 8px', background: '#243244', fontSize: 12 }}>
       <strong style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{element.text}</strong>
       {actions}
     </div>}
     {!live || !src ? <div style={{ flex: 1, display: 'grid', placeItems: 'center', textAlign: 'center', padding: 12, color: '#a7b5c7' }}>
       <div><strong>{element.text}</strong><p style={{ fontSize: 11, marginTop: 5 }}>
-        {!live ? 'Source loads in View Mode.'
-          : configured ? 'Invalid or unsupported source URL.'
-          : openUrl === PROV_EVENTS ? 'No event selected. Set the public event link below, or browse Pro-V events.'
-          : element.emptyMessage ?? 'Set the source URL in Properties.'}
+        {!live ? 'Use Preview source in Properties to check the link.'
+          : configured ? 'This source is not supported. Ask an editor to check the link.'
+          : element.emptyMessage ?? (element.mediaKind === 'chat' || openUrl === PROV_EVENTS
+            ? 'No event linked.'
+            : element.mediaKind === 'video' ? 'No video source linked.' : 'No webpage linked.')}
       </p></div>
     </div> : <MediaContent key={revision + ':' + src} src={src} element={element} />}
-    {live && framed && <p style={{ fontSize: 11, margin: 0, padding: '4px 8px', background: '#172636' }}>
-      {isVenuePage ? 'Venue.fan chat may require sign-in. ' : ''}
-      Blank or refused to connect? This site may block embedding.{openUrl && ' Use Open in browser to view it directly.'}
-    </p>}
-    {element.showHeader === false && live && <div style={{ minHeight: 20, fontSize: 11, display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '2px 6px' }}>
+    {element.showHeader === false && live && <div style={{ minHeight: 20, fontSize: 12, display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, padding: '2px 6px' }}>
       {actions}
     </div>}
   </div>
 }
 
-function MediaContent({ src, element }: { src: string; element: MediaElement }) {
+export function MediaContent({ src, element }: { src: string; element: MediaElement }) {
   const [state, setState] = useState<'loading' | 'slow' | 'loaded' | 'error'>('loading')
   const video = useRef<HTMLVideoElement>(null)
   const muted = element.muted !== false
   const direct = element.mediaKind === 'video' && element.source === 'direct'
+  // A frame load event ends the spinner. Cross-origin content and refusals are not reliably distinguishable.
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setState(s => s === 'loading' ? 'slow' : s), 9000)
@@ -69,7 +66,7 @@ function MediaContent({ src, element }: { src: string; element: MediaElement }) 
       style={{ width: '100%', height: '100%', objectFit: element.fit ?? 'contain', background: '#000' }} />
       : <iframe title={element.text} src={src} sandbox="allow-scripts allow-same-origin allow-forms"
         allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setState('loaded')} onError={() => setState('error')}
+        referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setState('loaded')}
         style={mediaCropStyle(element.crop)} />}
     {state === 'error' && <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#101720ee', padding: 12, textAlign: 'center' }}>
       Could not load the source. Check the format and access, or open it in your browser.

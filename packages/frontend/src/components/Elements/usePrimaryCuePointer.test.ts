@@ -52,3 +52,49 @@ describe('primary pointer cue', () => {
     expect(newBinding).not.toHaveBeenCalled()
   })
 })
+
+it('touch taps fire on release and swipes never dispatch', () => {
+  const send = vi.fn()
+  const { result } = renderHook(() => usePrimaryCuePointer(true, send))
+  const p = result.current.pointerHandlers
+  const touch = (x: number) => ({ ...pointer(1), pointerType: 'touch', clientX: x, clientY: 15 }) as PointerEvent
+  act(() => p.onPointerDown(touch(15)))
+  expect(send).not.toHaveBeenCalled()
+  act(() => { p.onPointerMove(touch(40)); p.onPointerUp(touch(15)) })
+  expect(send).not.toHaveBeenCalled()
+  act(() => { p.onPointerDown(touch(15)); p.onPointerUp(touch(17)) })
+  expect(send.mock.calls).toEqual([[true], [false]])
+})
+
+it('releases an intentional touch hold on browser cancellation', () => {
+  vi.useFakeTimers()
+  try {
+    const send = vi.fn()
+    const { result } = renderHook(() => usePrimaryCuePointer(true, send))
+    const p = result.current.pointerHandlers
+    const touch = { ...pointer(1), pointerType: 'touch', clientX: 15, clientY: 15 } as PointerEvent
+    act(() => { p.onPointerDown(touch); vi.advanceTimersByTime(649) })
+    expect(send).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(send.mock.calls).toEqual([[true]])
+    act(() => { p.onPointerCancel(touch); p.onPointerUp(touch) })
+    expect(send.mock.calls).toEqual([[true], [false]])
+  } finally { vi.useRealTimers() }
+})
+
+it('pairs keyboard press and blur release without repeating or arming edit mode', () => {
+  const send = vi.fn()
+  const { result, rerender } = renderHook(({ enabled }) => usePrimaryCuePointer(enabled, send), { initialProps: { enabled: true } })
+  const key = { key: ' ', repeat: false, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as import('react').KeyboardEvent
+  act(() => {
+    const p = result.current.pointerHandlers
+    p.onKeyDown(key)
+    p.onKeyDown({ ...key, repeat: true })
+    p.onKeyUp({ ...key, key: 'Enter' })
+  })
+  expect(send.mock.calls).toEqual([[true]])
+  act(() => { result.current.pointerHandlers.onBlur(); result.current.pointerHandlers.onKeyUp(key) })
+  rerender({ enabled: false })
+  act(() => result.current.pointerHandlers.onKeyDown(key))
+  expect(send.mock.calls).toEqual([[true], [false]])
+})

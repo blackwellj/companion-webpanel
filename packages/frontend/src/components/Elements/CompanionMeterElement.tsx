@@ -46,14 +46,16 @@ export function CompanionMeterElement({ element, isContained }: { element: Meter
 
   const zones = [...(element.style?.zones ?? [{ to: -18, color: '#29c97e' }, { to: -6, color: '#efbe3d' }, { to: max, color: '#f35656' }])]
     .sort((a, b) => a.to - b.to)
-  const textValue = db === undefined ? 'No level data' : db === -Infinity ? '−∞ dB' : db.toFixed(1) + ' dB'
+  const reason = !connected ? 'Companion link unavailable' : text?.trim() ? 'Source does not report a dB level' : 'Waiting for level feedback'
+  const textValue = db === undefined ? 'No level data: ' + reason : db === -Infinity ? '−∞ dB' : db.toFixed(1) + ' dB'
   const parts = [...zones, { to: max, color: zones[zones.length - 1]?.color ?? '#29c97e' }]
   const fill = db === undefined ? 0 : pct(db)
   return (
     <div
       role={db === undefined ? 'img' : 'meter'} aria-label={db === undefined ? 'Meter: no level data' : 'Companion audio level'}
       aria-valuemin={db === undefined ? undefined : min} aria-valuemax={db === undefined ? undefined : max}
-      aria-valuenow={db === undefined ? undefined : Math.min(max, Math.max(min, db))} aria-valuetext={textValue}
+      aria-valuenow={db === undefined ? undefined : Math.min(max, Math.max(min, db))} aria-valuetext={db===undefined?undefined:textValue}
+      aria-description={db===undefined?reason:undefined}
       title={textValue}
       style={{
         position: isContained ? 'relative' : 'absolute',
@@ -72,7 +74,7 @@ export function CompanionMeterElement({ element, isContained }: { element: Meter
       {db !== undefined && peak !== undefined && hold > 0 && (
         <div style={{ position: 'absolute', insetInline: 0, bottom: 'min(calc(100% - 2px), ' + pct(peak.value) + '%)', height: 2, background: '#e9edf2' }} />
       )}
-      {db === undefined && <div aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#a5afbe', fontSize: 12 }}>–</div>}
+      {db === undefined && <div aria-hidden style={{position:'absolute',inset:0,display:'grid',placeContent:'center',gap:3,textAlign:'center',padding:2,color:'#b7c3d1',fontSize:12,lineHeight:1.12}}><span>No level</span>{element.w>=72 && <span style={{fontSize:11}}>{reason}</span>}</div>}
     </div>
   )
 }

@@ -35,13 +35,9 @@ import {
   FIT_ZOOM_MAX,
 } from '../utils/deviceView'
 
-type Geometry = Pick<AnyElement, "x" | "y" | "w" | "h">
-type GeometrySnapshot = { panelId: string; elements: Record<string, Geometry> }
-const GEOMETRY_HISTORY_LIMIT = 100
-
-function geometryOf(el: AnyElement): Geometry {
-  return { x: el.x, y: el.y, w: el.w, h: el.h }
-}
+type PanelSnapshot = { panelId: string; panel: Panel }
+const HISTORY_LIMIT = 100
+const pushHistory = (items: PanelSnapshot[], entry: PanelSnapshot) => [...items.slice(1 - HISTORY_LIMIT), entry]
 
 type SessionStatus = SessionStatusMessage['status']
 
@@ -52,6 +48,7 @@ export interface Toast {
   kind: 'info' | 'warn' | 'error'
   text: string
   /** Optionaler Aktions-Button (z.B. "Neu laden") */
+  secondaryAction?: { label: string; run: () => void }
   action?: { label: string; run: () => void }
   /** true = bleibt stehen bis der User ihn schließt */
   sticky?: boolean
@@ -167,8 +164,8 @@ export interface AppStore {
 
   updateElement: (panelId: string, elementId: string, patch: Partial<AnyElement>) => void
 
-  _undoStack: GeometrySnapshot[]
-  _redoStack: GeometrySnapshot[]
+  _undoStack: PanelSnapshot[]
+  _redoStack: PanelSnapshot[]
   saveUndoSnapshot: (elementIds: string[], panelId?: string) => void
   undo: () => void
   redo: () => void
@@ -176,6 +173,8 @@ export interface AppStore {
   duplicateElements: (panelId: string, ids: string[]) => void
   deleteElements: (panelId: string, ids: string[]) => void
   addElement: (panelId: string, element: AnyElement) => void
+  addElements: (panelId: string, elements: AnyElement[]) => void
+  setElementsLocked: (panelId: string, elementIds: string[], locked: boolean) => void
 
   // ─── Edit UI State ────────────────────────────────────────────────────────
   showHostLabels: boolean
@@ -222,33 +221,56 @@ export const selectAutoZoom = (s: AppStore): boolean => {
   return effectiveAutoZoom(panel, s.activePanelId ? s.viewPrefs[s.activePanelId] : undefined)
 }
 
-function stepGeometryHistory(
-  state: AppStore, from: "_undoStack" | "_redoStack", to: "_redoStack" | "_undoStack",
-): Partial<AppStore> {
+export const selectCanUndo = (s: AppStore): boolean => s._undoStack.some(entry => entry.panelId === s.activePanelId)
+export const selectCanRedo = (s: AppStore): boolean => s._redoStack.some(entry => entry.panelId === s.activePanelId)
+
+function stepPanelHistory(state: AppStore, from: "_undoStack" | "_redoStack", to: "_undoStack" | "_redoStack"): Partial<AppStore> {
   const { settings, activePanelId } = state
   const index = state[from].map(entry => entry.panelId).lastIndexOf(activePanelId ?? "")
-  if (!settings || index === -1) return state
+  const current = settings?.panels.find(panel => panel.id === activePanelId)
+  if (!settings || !current || index === -1) return state
   const snapshot = state[from][index]
-  const inverse = new Map<string, Geometry>()
-  const panels = settings.panels.map(panel => panel.id !== snapshot.panelId ? panel : {
-    ...panel, elements: panel.elements.map(el => {
-      if (el.locked || !Object.prototype.hasOwnProperty.call(snapshot.elements, el.id)) return el
-      inverse.set(el.id, geometryOf(el))
-      return { ...el, ...snapshot.elements[el.id] }
-    }),
-  })
-  const remainder = state[from].filter((_, idx) => idx !== index)
-  if (!inverse.size) return { [from]: remainder }
+  const next = { ...settings, panels: settings.panels.map(panel => panel.id === current.id ? snapshot.panel : panel) }
+  const saved = state.savedSettings
   return {
-    [from]: remainder,
-    [to]: [...state[to].slice(1 - GEOMETRY_HISTORY_LIMIT), { panelId: snapshot.panelId, elements: Object.fromEntries(inverse) }],
-    settings: { ...settings, panels },
+    [from]: state[from].filter((_, idx) => idx !== index),
+    [to]: pushHistory(state[to], { panelId: current.id, panel: current }),
+    settings: saved && JSON.stringify(next) === JSON.stringify(saved) ? saved : next,
+    selectedIds: new Set([...state.selectedIds].filter(id => snapshot.panel.elements.some(el => el.id === id))),
   }
 }
 
 let toastCounter = 0
 
-export const useAppStore = create<AppStore>((set, get) => ({
+export const useAppStore = create<AppStore>((rawSet, get) => {
+  let typingGroup: { key: string; at: number } | undefined
+  let geometryGroup: { panelId: string; recorded: boolean } | undefined
+  const set = (update: Partial<AppStore> | ((s: AppStore) => Partial<AppStore>), typingKey?: string): void =>
+    rawSet(state => {
+      const changes = typeof update === 'function' ? update(state) : update
+      if (!changes.settings || !state.settings || changes.settings === state.settings || changes._undoStack) return changes
+      const nextPanels = new Map(changes.settings.panels.map(panel => [panel.id, panel]))
+      const edited = state.settings.panels.filter(panel => {
+        const next = nextPanels.get(panel.id)
+        return next && next !== panel && JSON.stringify(next) !== JSON.stringify(panel)
+      })
+      if (!edited.length) {
+        return JSON.stringify(changes.settings) === JSON.stringify(state.settings) ? { ...changes, settings: state.settings } : changes
+      }
+      const now = Date.now()
+      const coalescing = typingKey && typingGroup?.key === typingKey && now - typingGroup.at < 750
+      typingGroup = typingKey ? {key:typingKey, at:now} : undefined
+      let history = state._undoStack
+      for (const panel of edited) {
+        if (geometryGroup?.panelId === panel.id) {
+          if (geometryGroup.recorded) continue
+          geometryGroup.recorded = true
+        }
+        if (!coalescing) history = pushHistory(history, { panelId: panel.id, panel })
+      }
+      return { ...changes, _undoStack: history, _redoStack: state._redoStack.filter(entry => !edited.some(panel => panel.id === entry.panelId)) }
+    })
+  return ({
   // ─── Settings ─────────────────────────────────────────────────────────────
   settings: null,
   activePanelId: null,
@@ -261,11 +283,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
     // Beim ersten Laden entscheidet das Gerät: URL-Parameter → zuletzt aktives Panel → erstes Panel.
     const stillExists = settings.panels.some((p) => p.id === prevActive)
     const activePanelId = stillExists ? prevActive : pickInitialPanelId(settings.panels)
-    set({ settings, activePanelId })
+    const previous = get().settings
+    const samePanels = previous?.panels.length === settings.panels.length && settings.panels.every((panel, i) => panel === previous.panels[i])
+    if (samePanels) set({ settings, activePanelId })
+    else {
+      geometryGroup = undefined
+      typingGroup = undefined
+      rawSet({ settings, activePanelId, _undoStack: [], _redoStack: [] })
+    }
     if (!stillExists) rememberActivePanel(settings.panels.find((p) => p.id === activePanelId))
   },
 
-  markSaved: (settings) => set({ savedSettings: settings }),
+  markSaved: (settings) => { typingGroup = undefined; set({ savedSettings: settings }) },
 
   setActivePanelId: (id) => {
     set({ activePanelId: id })
@@ -601,7 +630,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
     }),
 
-  updateElement: (panelId, elementId, patch) =>
+  updateElement: (panelId, elementId, patch) => {
+    const keys = Object.keys(patch)
+    // Consecutive keystrokes in one text property are one panel edit.
+    const typingKey = keys.length === 1 && typeof Object.values(patch)[0] === 'string'
+      ? JSON.stringify([panelId, elementId, keys[0]]) : undefined
     set((s) => {
       if (!s.settings) return s
       return {
@@ -621,26 +654,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
           ),
         },
       }
-    }),
+    }, typingKey)
+  },
 
   _undoStack: [],
   _redoStack: [],
 
-  saveUndoSnapshot: (elementIds, panelId) =>
-    set((s) => {
-      const panel = s.settings?.panels.find(p => p.id === (panelId ?? s.activePanelId))
-      if (!panel) return s
-      const wanted = new Set(elementIds)
-      const entries = panel.elements.filter(el => wanted.has(el.id) && !el.locked).map(el => [el.id, geometryOf(el)] as const)
-      if (entries.length === 0) return s
-      return {
-        _undoStack: [...s._undoStack.slice(1 - GEOMETRY_HISTORY_LIMIT), { panelId: panel.id, elements: Object.fromEntries(entries) }],
-        _redoStack: [],
-      }
-    }),
-
-  undo: () => set(s => stepGeometryHistory(s, "_undoStack", "_redoStack")),
-  redo: () => set(s => stepGeometryHistory(s, "_redoStack", "_undoStack")),
+  saveUndoSnapshot: (elementIds, panelId) => {
+    const state = get()
+    const panel = state.settings?.panels.find(p => p.id === (panelId ?? state.activePanelId))
+    if (!panel?.elements.some(el => !el.locked && elementIds.includes(el.id))) return
+    const group = { panelId: panel.id, recorded: false }
+    geometryGroup = group
+    queueMicrotask(() => { if (geometryGroup === group) geometryGroup = undefined })
+  },
+  undo: () => { geometryGroup = undefined; typingGroup = undefined; rawSet(s => stepPanelHistory(s, "_undoStack", "_redoStack")) },
+  redo: () => { geometryGroup = undefined; typingGroup = undefined; rawSet(s => stepPanelHistory(s, "_redoStack", "_undoStack")) },
 
   duplicateElements: (panelId, ids) =>
     set((s) => {
@@ -678,23 +707,21 @@ export const useAppStore = create<AppStore>((set, get) => ({
       }
     }),
 
-  addElement: (panelId, element) =>
-    set((s) => {
-      if (!s.settings) return s
-      const existingElements = s.settings.panels.find((p) => p.id === panelId)?.elements ?? []
-      const withZ = element.z < 0
-        ? { ...element, z: Math.max(0, existingElements.reduce((m, e) => Math.min(m, e.z ?? 0), 0) - 1) }
-        : { ...element, z: (existingElements.reduce((m, e) => Math.max(m, e.z ?? 0), 0) + 1) }
-      return {
-        selectedIds: new Set([element.id]),
-        settings: {
-          ...s.settings,
-          panels: s.settings.panels.map((p) =>
-            p.id !== panelId ? p : { ...p, elements: [...p.elements, withZ] },
-          ),
-        },
-      }
-    }),
+  addElement: (panelId, element) => get().addElements(panelId, [element]),
+  addElements: (panelId, elements) => set(s => {
+    if (!s.settings || !elements.length) return s
+    const panel = s.settings.panels.find(p => p.id === panelId)
+    if (!panel) return s
+    let top = panel.elements.reduce((max, el) => Math.max(max, el.z ?? 0), 0)
+    const bottom = Math.max(0, panel.elements.reduce((min, el) => Math.min(min, el.z ?? 0), 0) - 1)
+    const additions = elements.map(el => ({...el, z: el.z < 0 ? bottom : ++top}))
+    return { settings: { ...s.settings, panels: s.settings.panels.map(p => p.id !== panelId ? p : { ...p, elements: [...p.elements, ...additions] }) }, selectedIds: new Set(additions.map(el => el.id)) }
+  }),
+  setElementsLocked: (panelId, elementIds, locked) => set(s => {
+    if (!s.settings) return s
+    const ids = new Set(elementIds)
+    return {settings:{...s.settings, panels:s.settings.panels.map(panel => panel.id !== panelId ? panel : { ...panel, elements:panel.elements.map(el => ids.has(el.id) && !!el.locked !== locked ? { ...el, locked } : el) })}}
+  }),
 
   // ─── Edit UI State ────────────────────────────────────────────────────────
   showHostLabels: false,
@@ -844,4 +871,5 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   hostExists: (hostId) =>
     (get().settings?.hosts ?? []).some((h) => h.id === hostId),
-}))
+  })
+})

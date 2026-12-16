@@ -9,6 +9,7 @@ import {
   effectiveAutoZoom,
   resolvePanelRef,
   pickInitialPanelId,
+  unavailableLinkedPanel,
   rememberActivePanel,
   loadKiosk,
   persistKiosk,
@@ -71,15 +72,35 @@ describe('Panel-Auswahl', () => {
     expect(pickInitialPanelId(panels)).toBe('id-a')
     rememberActivePanel(panels[1])
     // rememberActivePanel führt die URL nach → Lesezeichen-tauglich
-    expect(new URLSearchParams(window.location.search).get('panel')).toBe('Audio Mix')
+    expect(new URLSearchParams(window.location.search).get('panelId')).toBe('id-b')
     window.history.replaceState(null, '', '/')
     expect(pickInitialPanelId(panels)).toBe('id-b')
     window.history.replaceState(null, '', '/?panel=Video')
     expect(pickInitialPanelId(panels)).toBe('id-a')
   })
-  it('fällt bei unbekanntem URL-Panel auf das erste zurück', () => {
-    window.history.replaceState(null, '', '/?panel=Unbekannt')
-    expect(pickInitialPanelId(panels)).toBe('id-a')
+  it('blocks an unresolved explicit link even if this device remembers another panel', () => {
+    rememberActivePanel(panels[1])
+    for (const query of ['?panel=Unknown', '?panelId=Unknown', '?panelId=', '?panelId=Video']) {
+      window.history.replaceState(null, '', '/' + query)
+      expect(pickInitialPanelId(panels)).toBeNull()
+      expect(unavailableLinkedPanel(panels)).not.toBeNull()
+    }
+  })
+
+  it('keeps a bookmark on the same panel after rename and recovers explicitly', () => {
+    const link = buildDeviceUrl(window.location.origin, { panelId: 'id-b', kiosk: true })
+    window.history.replaceState(null, '', link)
+    const renamed = panels.map(p => p.id === 'id-b' ? { ...p, name: 'New name' } : p)
+    expect(pickInitialPanelId(renamed)).toBe('id-b')
+    expect(pickInitialPanelId([panels[0]])).toBeNull()
+    rememberActivePanel(panels[0])
+    expect(pickInitialPanelId([panels[0]])).toBe('id-a')
+    expect(new URLSearchParams(window.location.search).get('kiosk')).toBe('1')
+  })
+
+  it('does not choose between ambiguous legacy panel names', () => {
+    window.history.replaceState(null, '', '/?panel=Video')
+    expect(pickInitialPanelId([...panels, { ...panels[0], id: 'extra' }])).toBeNull()
   })
 })
 

@@ -9,37 +9,44 @@ export function ModuleInput({element,panelId,mode,parentId,slot}:{element:Module
   const initial=element.action.options[element.parameter]
   const [value,setValue]=useState<string|number>(element.inputKind==='fader'?(typeof initial==='number'?initial:element.min):String(initial??''))
   const [status,setStatus]=useState('')
-  const [hasReadback,setHasReadback]=useState(false)
-  const editing=useRef(false), alive=useRef(true), sender=useRef<LatestValueSender<string|number>|null>(null), lastLocal=useRef(0)
+  const [observed,setObserved]=useState<string|null>(null)
+  const hasReadback=observed!==null
+  const draft=useRef(false), editing=useRef(false), sender=useRef<LatestValueSender<string|number>|null>(null), lastLocal=useRef(0)
   const current=useRef(value)
   const readback=JSON.stringify(element.readback??null)
   useEffect(()=>{
-    alive.current=true
     const controller=new AbortController()
     const queue=new LatestValueSender<string|number>(async v=>{
       setStatus('Sending…')
       const res=await fetch('/api/module-input',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({panelId,elementId:parentId??element.id,slot,value:v}),signal:controller.signal})
       const result=await res.json()
       if(!res.ok)throw Error(result.error??'Dispatch failed')
-      if(!controller.signal.aborted)setStatus('Sent')
+      if(!controller.signal.aborted){
+        if(element.inputKind==='text'&&current.current===v)draft.current=false
+        setStatus('Sent to Companion')
+      }
     },50,e=>{if(!controller.signal.aborted)setStatus(e instanceof Error?e.message:'Dispatch failed')})
     sender.current=queue
-    return()=>{alive.current=false;queue.dispose();controller.abort();sender.current=null}
-  },[panelId,element.id,mode,parentId,slot])
+    return()=>{queue.dispose();controller.abort();sender.current=null}
+  },[panelId,element.id,element.inputKind,mode,parentId,slot])
   useEffect(()=>{
+    setObserved(null)
     if(mode!=='view'||readback==='null')return
     return subscribeVariable(element.readback!,500,data=>{
-      if(editing.current||sender.current?.busy||Date.now()-lastLocal.current<=350)return
-      if(data===null){setHasReadback(false);setStatus('Readback unavailable');return}
+      if(data===null){setObserved(null);return}
       const next=element.inputKind==='fader'?(data.trim()===''?NaN:element.wireScale==='xair-db' && /^(?:-oo|-inf|-∞)$/i.test(data.trim()) ? element.min : Number(data)):data
-      if(element.inputKind==='text'||(Number.isFinite(next)&&Number(next)>=element.min&&Number(next)<=element.max)){setHasReadback(true);current.current=next;setValue(next);setStatus('')}
+      if(element.inputKind!=='text'&&(!Number.isFinite(next)||Number(next)<element.min||Number(next)>element.max)) {setObserved(null);return}
+      setObserved(data)
+      if(editing.current||draft.current||sender.current?.busy||Date.now()-lastLocal.current<=350)return
+      current.current=next;setValue(next)
     })
   },[readback,mode,element.inputKind,element.min,element.max])
-  const change=useCallback((v:string|number)=>{lastLocal.current=Date.now();current.current=v;setValue(v)},[])
+  const change=useCallback((v:string|number)=>{if(element.inputKind==='text')draft.current=true;lastLocal.current=Date.now();current.current=v;setValue(v);setStatus('')},[element.inputKind])
   const send=useCallback((v:string|number)=>{if(mode==='view'&&element.parameter){lastLocal.current=Date.now();sender.current?.push(v)}},[mode,element.parameter])
   const moveFader=useCallback((v:number)=>{change(v);send(v)},[change,send])
   const valid=element.parameter&& (element.inputKind==='text'||(element.max>element.min&&element.step>0))
   const disabled=!valid||mode==='edit'||(element.requireReadback===true&&!hasReadback)
+  const readbackHint=element.readback ? observed===null?'Readback unavailable' : 'Readback: '+(observed.trim()||'(empty)') : null
   const faderRef=useFaderWheel(!disabled&&element.inputKind==='fader'&&element.presentation!=='knob',current,element.min,element.max,element.step,moveFader)
   return <div style={{...((mode==='edit'||parentId)?{width:'100%',height:'100%'}:{position:'absolute',left:element.x,top:element.y,width:element.w,height:element.h,zIndex:(element.layer??defaultLayerFor(element.type))*1000+(element.z??0)+100}),boxSizing:'border-box',display:'flex',flexDirection:'column',alignItems:'center',gap:element.presentation==='knob'?1:4,padding:element.presentation==='knob'?3:8,background:'#1b2635',border:'1px solid #526981',borderRadius:6,color:'#fff',overflow:'hidden',pointerEvents:mode==='edit'?'none':'auto'}}>
     <strong style={{fontSize:12,textAlign:'center'}}>{element.text}</strong>
@@ -50,6 +57,9 @@ export function ModuleInput({element,panelId,mode,parentId,slot}:{element:Module
       <input aria-label={element.text} type="text" maxLength={2048} value={String(value)} disabled={disabled} onFocus={()=>{editing.current=true}} onBlur={()=>{editing.current=false}} onChange={e=>change(e.target.value)} style={{minWidth:0,flex:1}}/>
       <button disabled={disabled} type="submit">Send</button>
     </form>}
-    {(!valid||status&&status!=='Sent'&&status!=='Sending…')&&<small role="status" style={{fontSize:9,overflowWrap:'anywhere'}}>{valid?status:'Configure parameter/range'}</small>}
+    {mode==='view'&&<>
+      {(!valid||status)&&<small role="status" style={{fontSize:10,overflowWrap:'anywhere'}}>{!valid?'Control not assigned':!element.readback&&status==='Sent to Companion'?'Sent to Companion; no readback configured':status}</small>}
+      {readbackHint&&<small style={{fontSize:10,textAlign:'center',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',maxWidth:'100%',color:hasReadback?'#b7c3d1':'#ffd88a'}} title={readbackHint}>{readbackHint}</small>}
+    </>}
   </div>
 }

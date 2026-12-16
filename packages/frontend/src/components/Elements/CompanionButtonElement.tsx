@@ -69,6 +69,7 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
   const dispatchPointerCue = useCallback((nextPressed: boolean) => {
     sendPress(ref.hostId, ref.page, ref.row, ref.col, nextPressed)
   }, [ref, sendPress])
+  const Cue = mode === 'view' ? 'button' : 'div'
   const { pressed, pointerHandlers } = usePrimaryCuePointer(mode === 'view', dispatchPointerCue)
 
   const bgColor = keyState?.bgColor
@@ -93,7 +94,7 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
   const interaction: React.CSSProperties = {
     cursor: mode === 'view' ? 'pointer' : 'default',
     userSelect: 'none',
-    touchAction: 'none',
+    touchAction: mode === 'view' ? 'manipulation' : 'none', padding: 0, color: 'inherit', border: 0,
     boxSizing: 'border-box',
   }
 
@@ -234,7 +235,7 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
       ? { ...textStyle, overflow: 'visible', ...(legend.color && { color: legend.color }), textShadow: legend.textShadow }
       : textStyle
     return (
-      <div style={outer} {...pointerHandlers}>
+      <Cue type={mode === 'view' ? 'button' : undefined} aria-label={mode === 'view' ? (text || `Companion cue, page ${ref.page}, row ${ref.row + 1}, column ${ref.col + 1}`) : undefined} style={outer} {...pointerHandlers}>
         <div style={cap}>
           {bitmapImg}
           {!broadcastLed && <div aria-hidden="true" style={buildDomeStyle(domeColor, pressed)} />}
@@ -243,7 +244,7 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
           {showText && text && <span style={ledText}>{textLines}</span>}
         </div>
         {indicators}
-      </div>
+      </Cue>
     )
   }
 
@@ -269,7 +270,7 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
   }
 
   return (
-    <div style={containerStyle} {...pointerHandlers}>
+    <Cue type={mode === 'view' ? 'button' : undefined} aria-label={mode === 'view' ? (text || `Companion cue, page ${ref.page}, row ${ref.row + 1}, column ${ref.col + 1}`) : undefined} style={containerStyle} {...pointerHandlers}>
       {bitmapImg}
 
       {/* Normales 3D-Bevel-Overlay (nur wenn Daten vorhanden) */}
@@ -292,6 +293,6 @@ export const CompanionButtonElement = React.memo(function CompanionButtonElement
       {showText && text && <span style={textStyle}>{textLines}</span>}
 
       {indicators}
-    </div>
+    </Cue>
   )
 })

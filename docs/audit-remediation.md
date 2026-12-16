@@ -38,3 +38,13 @@ An editor using the API reads `GET /api/settings` and supplies its `ETag` as `If
 | Host edit and delete dialogs remain open when the save is not accepted. Host removal warns about dependent widgets, not just ordinary buttons. | Modal tests for failed-save retry and a host referenced only by a meter. |
 
 Use a disposable profile for rehearsal tests. This does not validate the physical XR18 or live Venue.fan event playback.
+
+
+## Project usability follow-up
+
+- **Edit history and Save:** Ctrl/Cmd+S saves the panel even while a widget field is focused. Outside text fields, use Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y, or use the Edit toolbar. History includes widget edits, bindings, geometry, deletes and grouped imports inside the active panel. Panel creation/removal is not an undo step. When another editor wins a save, download the unsaved draft before reloading, rather than overwriting their changes.
+- **Widget authoring:** Edit has a first-widget prompt, and Add opens Display, Control, Edit a value, and Advanced choices. A compatible existing Companion custom variable can be set and read back through a paired widget group. Ordinary and virtual Companion cues are named native buttons in View; tap and keyboard support preserves paired presses/releases without firing for a swipe. A deliberate stationary touch hold remains available. Use a mock or rehearsal rig first.
+- **Navigation and reuse:** New device links identify panels by ID, not by mutable name. Legacy name links remain supported when uniquely resolved. Missing explicit targets require a panel choice before showing operating controls. A local-only address is not a tablet link. Navigation can explicitly show a selected empty set. Imported groups review placement and map missing host IDs; individual actions, cue locations and variable names still need validation after changing rigs.
+- **Media and status:** Preview sources while editing, and keep an external fallback for blocked embedding. A loaded iframe still cannot prove a third-party page is usable. Faders and meters distinguish unavailable data; command acknowledgements are separate from observed feedback. The app connection is not Companion connectivity or evidence that equipment responded.
+
+Verified with disposable profiles, local media fixtures and mock Companion. The repeat product study covers fifty distinct project briefs. Hardware, real tablet touch, external authentication and live Venue.fan were not exercised.

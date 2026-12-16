@@ -37,6 +37,7 @@ import { ModuleActionButton } from '../Elements/ModuleActionButton'
 import { ChannelStripElement } from '../Elements/ChannelStripElement'
 import { VirtualCompanionDeckElement } from '../Elements/VirtualCompanionDeckElement'
 import { EditableElement } from './EditableElement'
+import { WidgetContextMenu } from './WidgetContextMenu'
 import { LassoSelect } from './LassoSelect'
 import { Point, dynamicCanvasSize, lassoHitsElement } from '../../utils/geometry'
 import { PropertiesPanel } from '../PropertiesPanel/PropertiesPanel'
@@ -89,6 +90,8 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   const [contextMenu, setContextMenu] = useState<{
     screenPos: { x: number; y: number }
     canvasPos: { x: number; y: number }
+    widgetId?: string
+    panelId?: string
   } | null>(null)
 
   const gridSize = panel?.grid?.size ?? 40
@@ -231,14 +234,20 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
   )
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (mode !== 'edit') return
+    const state = useAppStore.getState()
+    if (mode !== 'edit' || state.locked || state.accessRole === 'operator') return
     e.preventDefault()
+    const widget = (e.target as HTMLElement).closest<HTMLElement>('[data-sidekick-widget]')
+    const widgetId = widget?.dataset.sidekickWidget
+    if (widgetId && !state.selectedIds.has(widgetId)) state.selectElements([widgetId])
     const rect = originRef.current?.getBoundingClientRect()
     const canvasPos = rect
       ? { x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom }
       : { x: e.clientX, y: e.clientY }
-    setContextMenu({ screenPos: { x: e.clientX, y: e.clientY }, canvasPos })
-  }, [mode, zoom])
+    setContextMenu({ screenPos: { x: e.clientX, y: e.clientY }, canvasPos, widgetId, panelId: panel?.id })
+  }, [mode, zoom, panel?.id])
+
+  useEffect(() => { setContextMenu(null) }, [mode, panel?.id])
 
   const handleLassoPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (mode !== 'edit') return
@@ -356,6 +365,7 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
           justify-content:center — beim Überlauf vollständig scrollbar. */}
       <div
         ref={scrollWrapperRef}
+        data-sidekick-canvas-viewport
         style={{ position: 'absolute', inset: 0, overflow: 'auto', display: isFixedCanvas ? 'flex' : 'block' }}
       >
         {/* Reserve the scaled canvas size so the scroll area reaches its edges. */}
@@ -402,11 +412,23 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
                   <div style={{ fontSize: 12 }}>{t('canvas.noPanelHint')}</div>
                 </div>
               ) : (
-                <div ref={originRef} style={{ position: "absolute", left: originX, top: originY, right: 0, bottom: 0 }}>
+                <div ref={originRef} data-sidekick-canvas-origin style={{ position: "absolute", left: originX, top: originY, right: 0, bottom: 0 }}>
                   {renderElements(panel.elements, panel.id, mode, sendPress, sendRotate, sendVPress)}
                 </div>
               )}
 
+              {mode === 'edit' && panel && panel.elements.length === 0 && (
+                <button type="button" onClick={event => {
+                  event.stopPropagation()
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  setContextMenu({ screenPos: { x: rect.left, y: rect.bottom + 4 },
+                    canvasPos: { x: 24, y: 24 }, panelId: panel.id })
+                }} style={{ position: "absolute", top: 16, left: 16, fontSize: Math.max(13, 13 / zoom),
+                  color: "#eef5ff", background: "#17283e", border: "1px solid #6381a4",
+                  borderRadius: 6, padding: "8px 12px", cursor: "pointer", zIndex: 2 }}>
+                  Add your first widget
+                </button>
+              )}
               {mode === 'edit' && lassoPoints.length >= 2 && (
                 <LassoSelect points={lassoPoints.map(p => ({ x: p.x + originX, y: p.y + originY }))} />
               )}
@@ -415,8 +437,8 @@ export function Canvas({ sendPress, sendRotate, sendVPress, onSave }: CanvasProp
         </div>
       </div>
       {/* AddElementMenu als Overlay im Edit-Mode (Rechtsklick) */}
-      {mode === 'edit' && contextMenu && panel && (
-        <AddElementMenu
+      {mode === 'edit' && contextMenu && panel && contextMenu.panelId === panel.id && (
+        contextMenu.widgetId ? <WidgetContextMenu panelId={panel.id} position={contextMenu.screenPos} onClose={() => setContextMenu(null)} /> : <AddElementMenu
           screenPos={contextMenu.screenPos}
           canvasPos={contextMenu.canvasPos}
           panelId={panel.id}

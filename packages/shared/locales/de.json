@@ -418,6 +418,9 @@
     "matt": "Plastik matt genarbt"
   },
   "deviceLinks": {
+    "copyTablet": "Tablet-Link kopieren",
+    "previewHere": "Vorschau auf diesem Computer",
+    "localPreview": "Link zur lokalen Vorschau",
     "title": "Geräte-Links",
     "intro": "Erzeuge eine Adresse für ein anderes Gerät (Tablet, zweiter PC, Kiosk-Monitor). Die Adresse legt Panel, Kiosk und Show-Lock fest — am Gerät als Lesezeichen oder Startseite speichern.",
     "address": "Adresse dieses Rechners",

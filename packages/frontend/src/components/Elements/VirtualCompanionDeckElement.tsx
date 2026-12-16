@@ -59,6 +59,7 @@ const DeckButton = React.memo(function DeckButton({
   const dispatchPointerCue = useCallback((nextPressed: boolean) => {
     sendVPress(deviceId, keyIndex, nextPressed)
   }, [deviceId, keyIndex, sendVPress])
+  const Cue = mode === 'view' ? 'button' : 'div'
   const { pressed, pointerHandlers } = usePrimaryCuePointer(mode === 'view', dispatchPointerCue)
 
   const bgColor   = keyState?.bgColor
@@ -79,14 +80,14 @@ const DeckButton = React.memo(function DeckButton({
                              { bottom: 4 }
 
   return (
-    <div
+    <Cue type={mode === 'view' ? 'button' : undefined} aria-label={mode === 'view' ? (text || 'Deck key ' + (keyIndex + 1)) : undefined}
       style={{
         position: 'relative',
         borderRadius,
         overflow: 'hidden',
         cursor: mode === 'view' ? 'pointer' : 'default',
         userSelect: 'none',
-        touchAction: 'none',
+        touchAction: mode === 'view' ? 'manipulation' : 'none', padding: 0, color: 'inherit', border: 0,
         aspectRatio: '1',
         background: showBgColor && bgColor ? bgColor : (hasData ? '#1a2030' : emptyButtonColor),
         ...(!hasData && { border: '1px solid #1e2530', opacity: 0.6 }),
@@ -151,7 +152,7 @@ const DeckButton = React.memo(function DeckButton({
           )}
         </span>
       )}
-    </div>
+    </Cue>
   )
 })
 

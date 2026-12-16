@@ -22,7 +22,7 @@ import { HostManagerModal } from './components/HostManager/HostManagerModal'
 import { HelpModal } from './components/HelpModal/HelpModal'
 import { Toast } from './components/Toast/Toast'
 import { DeviceLinksModal } from './components/DeviceLinks/DeviceLinksModal'
-import { consumeLinksParam } from './utils/deviceView'
+import { consumeLinksParam, unavailableLinkedPanel } from './utils/deviceView'
 
 const styles: Record<string, React.CSSProperties> = {
   app: {
@@ -51,6 +51,10 @@ export function App() {
   const { sendPress, sendRotate, sendVPress } = useWebSocket()
   const { saveSettings } = useSettings()
   const mode = useAppStore((s) => s.mode)
+  const panels = useAppStore(s => s.settings?.panels)
+  const activePanelId = useAppStore(s => s.activePanelId)
+  const setActivePanelId = useAppStore(s => s.setActivePanelId)
+  const missingLink = panels && activePanelId === null ? unavailableLinkedPanel(panels) : null
   const toggleMode = useAppStore((s) => s.toggleMode)
   const [hostManagerOpen, setHostManagerOpen] = useState(false)
   const [helpModalOpen, setHelpModalOpen] = useState(false)
@@ -71,26 +75,26 @@ export function App() {
   // Vollständige Keyboard-Shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Kein Shortcut wenn User in einem Input/Textarea tippt
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-
       const store = useAppStore.getState()
       // Show-Lock: sämtliche Shortcuts gesperrt (Schutz vor Fehleingaben im Live-Betrieb)
+      if (missingLink !== null) return
       if (store.locked || store.accessRole === 'operator') return
       const inEdit = store.mode === 'edit'
+
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (store.settings && !e.repeat) void saveSettings(store.settings)
+        return
+      }
+      // Native text undo/redo belongs to the field; panel history belongs to the canvas.
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
 
       // Ctrl-Shortcuts (auf dem Mac: Cmd)
       if (e.ctrlKey || e.metaKey) {
         switch (e.key.toLowerCase()) {
-          case 's': {
-            e.preventDefault()
-            const s = store.settings
-            if (s) void saveSettings(s)
-            return
-          }
           case 'z':
             e.preventDefault()
-            if (inEdit) store.undo()
+            if (inEdit) e.shiftKey ? store.redo() : store.undo()
             return
           case 'y':
             e.preventDefault()
@@ -215,7 +219,17 @@ export function App() {
 
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [saveSettings])
+  }, [saveSettings, missingLink])
+
+  if (missingLink !== null && panels) return (
+    <main style={{ ...styles.app, boxSizing: 'border-box', padding: 24, overflow: 'auto' }}>
+      <h1>This panel link is no longer available</h1>
+      <p role="status">The requested panel could not be found. Choose a panel explicitly before using its controls.</p>
+      <ul>{panels.map(panel => (
+        <li key={panel.id}><button type="button" onClick={() => setActivePanelId(panel.id)}>{panel.name}</button></li>
+      ))}</ul>
+    </main>
+  )
 
   return (
     <div style={styles.app}>

@@ -58,6 +58,7 @@ export function EditableElement({ element, panelId, children }: Props) {
   return (
     <div
       ref={setNodeRef}
+      data-sidekick-widget={element.id}
       style={{
         position: 'absolute',
         left: element.x,

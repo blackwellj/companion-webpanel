@@ -32,3 +32,11 @@ it('renders an actual Companion delta, then hides it on disconnect', () => {
   expect(screen.queryByRole('meter')).not.toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Meter: no level data' })).toBeInTheDocument()
 })
+
+it('exposes a visible reason for a wide meter receiving non-level content', () => {
+  const ref = {hostId:'meter',page:1,row:0,col:0}
+  useAppStore.setState({sessionStatus:{meter:'connected'},buttons:{}})
+  act(() => useAppStore.getState().applyDelta({t:'delta',...ref,text:'BLUE'}))
+  render(<CompanionMeterElement isContained={true} element={{id:'wide',type:'meter',x:0,y:0,w:90,h:100,z:0,source:{ref,field:'text',parser:'db'}}}/>)
+  expect(screen.getByText('Source does not report a dB level')).toBeVisible()
+})

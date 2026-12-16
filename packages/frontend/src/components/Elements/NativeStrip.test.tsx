@@ -17,3 +17,10 @@ describe('Mapped strip controls',()=>{
     expect(markup).not.toMatch(/>\s*Solo\s*</)
   })
 })
+
+it('names missing operator level and meter controls without pretending to be interactive', () => {
+  const markup=renderToStaticMarkup(<NativeStrip element={base} panelId="test" mode="view"/>)
+  expect(markup).toContain('Level not assigned')
+  expect(markup).toContain('Meter not assigned')
+  expect(markup).not.toContain('type="range"')
+})

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { BackendToFrontend, FrontendToBackend } from '@cwp/shared'
 import { useAppStore, selectDirty } from '../store/useAppStore.js'
-import { CLIENT_ID, reloadSettings } from '../api/useSettings'
+import { CLIENT_ID, reloadSettings, showSaveConflictNotice } from '../api/useSettings'
 import i18n from '../i18n'
 import { sidekickWebSocketUrl } from '../utils/networkUrls'
 import { useSidekickLink } from '../utils/linkStatus'
@@ -17,12 +17,7 @@ function handleRemoteSettingsChange(): void {
   // Settings noch nie geladen → der initiale Fetch in useSettings erledigt das
   if (!store.settings) return
   if (selectDirty(store)) {
-    store.showToast({
-      kind: 'warn',
-      text: i18n.t('toast.remoteChangedDirty'),
-      action: { label: i18n.t('toast.reload'), run: () => void reloadSettings() },
-      sticky: true,
-    })
+    showSaveConflictNotice(false)
     return
   }
   void reloadSettings().then((ok) => {

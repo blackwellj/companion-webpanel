@@ -335,6 +335,7 @@ export interface ProductionTool extends BaseElement {
  type:'productionTool'
  tool:'navigation'|'health'|'multiview'
  text:string
+ navigationScope?:'all'|'selected'
  panelIds?:string[]
  hostIds?:string[]
  feeds?:{id:string;label:string;url:string;source:'embed'|'direct';tally?:ModuleVariableBinding}[]
